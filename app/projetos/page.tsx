@@ -106,7 +106,13 @@ export default function ProjetosPage() {
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
           {isLoading
             ? "Carregando..."
-            : `${openCount} projeto${openCount !== 1 ? "s" : ""} com vagas abertas neste semestre`}
+            : status === "all"
+              ? `${openCount} projeto${openCount !== 1 ? "s" : ""} com vagas abertas neste semestre`
+              : status === "open"
+                ? `${total} projeto${total !== 1 ? "s" : ""} com vagas abertas`
+                : status === "in_progress"
+                  ? `${total} projeto${total !== 1 ? "s" : ""} em andamento`
+                  : `${total} projeto${total !== 1 ? "s" : ""} concluído${total !== 1 ? "s" : ""}`}
         </p>
       </div>
 

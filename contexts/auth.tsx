@@ -58,15 +58,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useSSE(user?.id ?? undefined);
 
   useEffect(() => {
+    // Valida a sessão com o servidor ao inicializar — evita falsa permanência de login
+    // quando o cookie do access token já expirou mas o localStorage ainda tem o user salvo.
     const stored = localStorage.getItem(KEYS.user);
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch {
-        localStorage.removeItem(KEYS.user); // limpa dado corrompido em vez de silenciar
-      }
+    if (!stored) {
+      // Sem dado local → definitivamente deslogado, não precisa bater na API
+      setIsLoading(false);
+      return;
     }
-    setIsLoading(false);
+
+    authApi.me()
+      .then(({ data }) => {
+        // Token ainda válido: atualiza o user com os dados frescos do servidor
+        const adapted = adaptUser(data);
+        localStorage.setItem(KEYS.user, JSON.stringify(adapted));
+        setUser(adapted);
+      })
+      .catch(() => {
+        // Token expirado ou inválido: limpa a sessão falsa
+        localStorage.removeItem(KEYS.user);
+        setUser(null);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
   }, []);
 
   const save = (data: AuthResponse) => {
