@@ -2,7 +2,9 @@
 
 Interface web da plataforma **Laboratório Ativo**, uma plataforma acadêmica para gestão, descoberta e acompanhamento de projetos de extensão universitária.
 
-**Stack:** Next.js 14 · TypeScript · Tailwind CSS · TanStack Query v5 · Axios · React Hook Form · Zod
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS · TanStack Query v5 · Axios · React Hook Form · Zod
+
+Documentação do sistema (arquitetura, rotas da API, regras de negócio, decisões): pasta `docs/` do [repositório da API](https://github.com/lucasfoschini/API-Laboratorio-de-Projetos-de-Extensao).
 
 ---
 
@@ -31,11 +33,13 @@ npm run dev                  # iniciar (http://localhost:3000)
 NEXT_PUBLIC_API_URL=https://sua-api.onrender.com
 ```
 
-Para desenvolvimento local com a API rodando na porta 3334:
+Para desenvolvimento local, use a porta em que a API roda (o `.env.example` da API usa 3333; sem a variável, o front assume 3334):
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:3334
 ```
+
+O navegador chama `/api/*`, e o `next.config.js` reescreve para `NEXT_PUBLIC_API_URL`. Não coloque segredos em variáveis `NEXT_PUBLIC_*`: elas vão para o bundle.
 
 ---
 
@@ -46,12 +50,21 @@ NEXT_PUBLIC_API_URL=http://localhost:3334
 | `/` | Home com hero, acesso rápido e projetos em destaque | Pública |
 | `/projetos` | Listagem com filtros de status, área e busca | Pública |
 | `/projetos/:id` | Detalhes do projeto, posts, membros e sidebar de ações | Pública |
-| `/projetos/novo` | Criar novo projeto com busca de membros iniciais | ✅ |
-| `/projetos/:id/editar` | Editar projeto (somente o criador) | ✅ |
+| `/projetos/:id/atividades/:activityId` | Detalhe de uma atividade do projeto | Pública |
+| `/projetos/novo` | Criar novo projeto com busca de membros iniciais | ✅ Professor |
+| `/projetos/:id/editar` | Editar projeto (somente o criador) | ✅ Professor |
 | `/publicacoes` | Publicações com formulário dinâmico por tipo | Pública |
+| `/publicacoes/:id` | Detalhes da publicação | Pública |
+| `/publicacoes/:id/editar` | Editar publicação | ✅ |
 | `/dashboard` | Dashboard com abas: visão geral, projetos, solicitações, acompanhando | ✅ |
+| `/perfil` | Editar o próprio perfil | ✅ |
+| `/usuarios/:id` | Perfil público de um usuário | Pública |
 | `/auth/login` | Login | Pública |
 | `/auth/register` | Cadastro | Pública |
+| `/auth/esqueci-senha`, `/auth/redefinir-senha` | Recuperação de senha por e-mail | Pública |
+| `/acesso-negado` | Aviso de falta de permissão | Pública |
+
+As rotas com ✅ são bloqueadas no `middleware.ts` (sem cookie de sessão → login). Isso é só UX: a autorização real é feita pela API.
 
 ---
 
@@ -84,6 +97,7 @@ NEXT_PUBLIC_API_URL=http://localhost:3334
 - **Solicitações pendentes** nos seus projetos
 - **Atividade recente** (posts e publicações das últimas 48h) dos projetos que você acompanha
 - Badge com contagem total, ícone muda quando há notificações novas
+- Atualização em tempo real por SSE (`lib/hooks/useSSE.ts`), com polling de 5 min como fallback
 
 ### Acesso rápido (home)
 - Cards condicionais: usuário não logado vê "Cadastre-se"; logado vê "Criar projeto"
@@ -93,60 +107,41 @@ NEXT_PUBLIC_API_URL=http://localhost:3334
 ## 📁 Estrutura de Pastas
 
 ```
-app/
-├── page.tsx                        # Home
+app/                                # uma pasta por rota (tabela "Páginas" acima)
 ├── layout.tsx                      # Root layout com Navbar e providers
-├── projetos/
-│   ├── page.tsx                    # Listagem de projetos
-│   ├── novo/page.tsx               # Criar projeto
-│   └── [id]/
-│       ├── page.tsx                # Detalhes do projeto
-│       └── editar/page.tsx         # Editar projeto
-├── publicacoes/
-│   └── page.tsx                    # Publicações com formulário dinâmico
-├── dashboard/
-│   └── page.tsx                    # Dashboard do usuário
-└── auth/
-    ├── login/page.tsx
-    └── register/page.tsx
+├── error.tsx, loading.tsx          # estados globais
+└── <rota>/page.tsx
 
 components/
-├── layout/
-│   └── Navbar.tsx                  # Navbar responsiva com sino de notificações
-├── sections/
-│   ├── HeroBanner.tsx              # Banner condicional (logado/deslogado)
-│   ├── QuickAccess.tsx             # Acesso rápido condicional por auth
-│   └── ProjectsPreview.tsx         # Preview de projetos na home
+├── layout/Navbar.tsx               # Navbar responsiva com sino de notificações
+├── providers/QueryProvider.tsx     # TanStack Query
+├── sections/                       # HeroBanner, QuickAccess, ProjectsPreview (home)
 └── ui/
     ├── index.tsx                   # Badge, Button, Input, Avatar, Skeleton...
-    ├── ProjectCard.tsx             # Card de projeto (default + compact)
-    └── PublicationCard.tsx         # Card de publicação
+    ├── ProjectCard.tsx, PublicationCard.tsx
+    ├── RichContent.tsx, RichTextarea.tsx   # texto rico sem dangerouslySetInnerHTML
+    ├── ImageUpload.tsx             # upload direto ao Cloudinary
+    └── UserProfileModal.tsx
 
 lib/
-├── api/
-│   └── axios.ts                    # Instância Axios + interceptors JWT + refresh automático
-├── hooks/
-│   └── useQueries.ts               # Todos os hooks TanStack Query
-├── schemas.ts                      # Schemas Zod de validação de formulários
+├── api/axios.ts                    # Instância Axios + refresh automático em 401
+├── hooks/                          # useQueries (TanStack Query), useSSE, useDebounce
+├── adapters.ts                     # conversão de enums da API para a UI
+├── schemas.ts                      # Schemas Zod dos formulários
 └── utils.ts                        # cn(), label maps (AREA_LABELS, STATUS_LABELS...)
 
-contexts/
-└── auth.tsx                        # Contexto de autenticação global
-
-types/
-└── index.ts                        # Todos os tipos TypeScript
+contexts/                           # auth.tsx (sessão), theme.tsx
+types/index.ts                      # tipos TypeScript
+middleware.ts                       # gating de rotas protegidas (UX)
 ```
 
 ---
 
 ## 🔐 Autenticação
 
-O Axios (`lib/api/axios.ts`) gerencia os tokens automaticamente:
-
-- Injeta `Authorization: Bearer <token>` em todas as requisições autenticadas
-- Ao receber `401`, tenta renovar o access token via `/auth/refresh` automaticamente
-- Requisições pendentes durante o refresh são enfileiradas e re-executadas após renovação
-- Tokens armazenados em `localStorage` com as chaves `@labex:access_token` e `@labex:refresh_token`
+- A sessão fica em cookies httpOnly definidos pela API (`labativo_access_token`, `labativo_refresh_token`). O front não lê nem guarda tokens.
+- O Axios (`lib/api/axios.ts`) usa `withCredentials` e, no navegador, `baseURL` `/api` (proxy do Next).
+- Ao receber `401`, chama `/auth/refresh` automaticamente; as requisições pendentes entram numa fila e são reenviadas após a renovação.
 
 ---
 
