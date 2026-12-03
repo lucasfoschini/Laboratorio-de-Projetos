@@ -11,7 +11,7 @@ A documentação do sistema fica no repositório da API (`../labex-api/docs/`):
 ## Stack real
 
 Next.js 16 (App Router; todas as páginas são Client Components) · React 19 · TypeScript · TanStack Query 5 · axios · react-hook-form · Zod 3 · Tailwind 3 · sonner.
-O `AGENTS.md` da pasta acima descreve outra arquitetura (Server Actions, Prisma no Next). Aplique as regras de segurança e qualidade dele no que couber; **não** migre a arquitetura.
+Regras comuns aos dois repositórios: `../AGENTS.md`. Referência aprofundada sob demanda (stack genérica; adapte, **não** migre a arquitetura): `../docs/REFERENCIA-ENGENHARIA.md`.
 
 ## Comandos
 
@@ -21,7 +21,7 @@ npm run build
 npx tsc --noEmit
 ```
 
-`npm run lint` usa `next lint`, removido no Next 16: deve falhar até haver config de ESLint (BASELINE B2).
+`npm run lint` roda `eslint .` (`eslint.config.mjs`); `npm run gate` = lint + typecheck + build. Ainda sem testes automatizados.
 
 ## Como o front fala com a API
 
