@@ -274,6 +274,8 @@ export default function PublicacoesPage() {
   const [form,     setForm]         = useState({ ...EMPTY_FORM });
   const [formError, setFormError]   = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Editar o formulário apaga os avisos de campo (senão o aviso fica na tela depois de corrigido).
+  const editForm: typeof setForm = (v) => { setForm(v); setFieldErrors({}); };
   const [selectedAuthors, setSelectedAuthors] = useState<any[]>([]);
 
   const {
@@ -474,10 +476,10 @@ export default function PublicacoesPage() {
             )}
 
             <FieldErrorsContext.Provider value={fieldErrors}>
-            {pubType === "ARTICLE"      && <FormArticle      form={form} set={setForm} projects={myProjects} />}
-            {pubType === "REPORT"       && <FormReport       form={form} set={setForm} projects={myProjects} />}
-            {pubType === "PRESENTATION" && <FormPresentation form={form} set={setForm} projects={myProjects} />}
-            {pubType === "THESIS"       && <FormThesis       form={form} set={setForm} projects={myProjects} />}
+            {pubType === "ARTICLE"      && <FormArticle      form={form} set={editForm} projects={myProjects} />}
+            {pubType === "REPORT"       && <FormReport       form={form} set={editForm} projects={myProjects} />}
+            {pubType === "PRESENTATION" && <FormPresentation form={form} set={editForm} projects={myProjects} />}
+            {pubType === "THESIS"       && <FormThesis       form={form} set={editForm} projects={myProjects} />}
             </FieldErrorsContext.Provider>
 
             {/* ── Author Picker (membros do projeto selecionado) ── */}

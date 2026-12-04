@@ -1,17 +1,17 @@
 import { z } from "zod";
 
 export const loginSchema = z.object({
-  email:    z.string().email("E-mail inválido"),
-  password: z.string().min(8, "Mínimo 8 caracteres"),
+  email:    z.string().email("Informe um e-mail válido."),
+  password: z.string().min(1, "Informe a senha."),
 });
 
 export const passwordSchema = z
   .string()
-  .min(8, "Mínimo 8 caracteres")
-  .max(128, "Máximo 128 caracteres")
-  .regex(/[a-z]/, "Deve conter pelo menos 1 letra minúscula")
-  .regex(/[A-Z]/, "Deve conter pelo menos 1 letra maiúscula")
-  .regex(/[0-9]/, "Deve conter pelo menos 1 número");
+  .min(8, "A senha deve ter pelo menos 8 caracteres.")
+  .max(128, "A senha deve ter no máximo 128 caracteres.")
+  .regex(/[a-z]/, "A senha deve ter pelo menos 1 letra minúscula.")
+  .regex(/[A-Z]/, "A senha deve ter pelo menos 1 letra maiúscula.")
+  .regex(/[0-9]/, "A senha deve ter pelo menos 1 número.");
 
 export const PASSWORD_RULES = [
   { label: "Mínimo 8 caracteres",           test: (v: string) => v.length >= 8 },
@@ -22,22 +22,22 @@ export const PASSWORD_RULES = [
 ];
 
 export const registerSchema = z.object({
-  name:            z.string().min(3, "Nome muito curto"),
-  email:           z.string().email("E-mail inválido"),
+  name:            z.string().trim().min(3, "O nome deve ter pelo menos 3 caracteres."),
+  email:           z.string().email("Informe um e-mail válido."),
   password:        passwordSchema,
   confirmPassword: z.string(),
   role:            z.enum(["student", "professor"]),
   institution:     z.string().min(2, "Informe a instituição"),
   department:      z.string().optional(),
-}).refine((d) => d.password === d.confirmPassword, { message: "Senhas não coincidem", path: ["confirmPassword"] });
+}).refine((d) => d.password === d.confirmPassword, { message: "As senhas não coincidem.", path: ["confirmPassword"] });
 
 export const projectSchema = z.object({
-  title:               z.string().min(5, "Título muito curto").max(120),
-  description:         z.string().min(20, "Descrição muito curta"),
+  title:               z.string().trim().min(5, "O título deve ter pelo menos 5 caracteres.").max(120, "O título deve ter no máximo 120 caracteres."),
+  description:         z.string().trim().min(20, "A descrição deve ter pelo menos 20 caracteres."),
   area:                z.string().min(1, "Selecione pelo menos uma área"),
   category:            z.string().optional(),
   status:              z.enum(["ABERTO","EM_ANDAMENTO","FINALIZADO"]).optional(),
-  vacancies:           z.coerce.number().int().min(1, "Mínimo 1 vaga").max(100),
+  vacancies:           z.coerce.number({ invalid_type_error: "Informe o número de vagas." }).int("Use um número inteiro de vagas.").min(1, "O projeto precisa de pelo menos 1 vaga.").max(100, "O máximo é 100 vagas."),
   startDate:           z.string().optional(),
   endDate:             z.string().optional(),
   applicationDeadline: z.string().optional(),
@@ -45,7 +45,7 @@ export const projectSchema = z.object({
   tempo:               z.string().optional(),
   custo:               z.coerce.number().nonnegative().optional(),
   escopo:              z.string().optional(),
-  contactEmail:        z.string().email("E-mail inválido").optional().or(z.literal("")),
+  contactEmail:        z.string().email("Informe um e-mail de contato válido.").optional().or(z.literal("")),
   contactInfo:         z.string().optional(),
 });
 
