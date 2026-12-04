@@ -139,6 +139,7 @@ export default function RegisterPage() {
               type="email"
               placeholder="voce@universidade.edu.br"
               leftIcon={<Mail size={15} />}
+              hint="Seu e-mail aparece no seu perfil público, visível a qualquer visitante, para contato."
               error={errors.email?.message || fieldErrors.email?.[0]}
               {...register("email")}
             />

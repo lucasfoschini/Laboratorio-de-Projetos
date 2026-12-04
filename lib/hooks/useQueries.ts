@@ -3,7 +3,7 @@ import {
   useInfiniteQuery, type InfiniteData,
 } from "@tanstack/react-query";
 import {
-  activitiesApi, dashboardApi, memberRequestsApi, notificationsApi,
+  activitiesApi, authApi, dashboardApi, memberRequestsApi, notificationsApi,
   postsApi, projectsApi, publicationsApi, usersApi,
 } from "@/lib/api/axios";
 import { useAuth } from "@/contexts/auth";
@@ -400,9 +400,19 @@ export function usePublication(id: string) {
     ...BASE_OPTS,
     queryKey: ["publication", id],
     queryFn: async ({ signal }) => {
-      const { data } = await publicationsApi.byId(id, signal);
-      return adaptPublication(data);
+      try {
+        const { data } = await publicationsApi.byId(id, signal);
+        return adaptPublication(data);
+      } catch (e: any) {
+        // A API devolve 404 a publicação pendente quando o access token expirou (rota com auth opcional).
+        // Logado: /auth/me dá 401, o interceptor renova a sessão, e tentamos uma vez de novo.
+        if (e?.response?.status !== 404 || typeof window === "undefined" || !localStorage.getItem("@labativo:user")) throw e;
+        await authApi.me().catch(() => { throw e; }); // falha do /auth/me não mascara o 404 original
+        const { data } = await publicationsApi.byId(id, signal);
+        return adaptPublication(data);
+      }
     },
+    retry: (n: number, e: any) => ![401, 404].includes(e?.response?.status) && BASE_OPTS.retry(n, e),
     enabled: !!id,
     staleTime: STALE.long,
   });
