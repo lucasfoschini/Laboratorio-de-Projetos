@@ -14,6 +14,7 @@ import { RichContent } from "@/components/ui/RichContent";
 import { cn, TYPE_LABELS } from "@/lib/utils";
 import { usePublication, useSuggestPublication } from "@/lib/hooks/useQueries";
 import { useAuth } from "@/contexts/auth";
+import { getErrorMessage } from "@/lib/api/errors";
 import type { Publication, PublicationType } from "@/types";
 import { toast } from "sonner";
 
@@ -153,7 +154,11 @@ export default function PublicationDetailPage() {
     pub.authors?.some((a: any) => a.id === user.id) ||
     raw.userId === user.id || raw.createdBy === user.id || raw.authorId === user.id
   );
-  const canEdit = isAuthor;
+  // D11 (BUG-04): em revisão, o professor responsável só sugere (mesmo sendo coautor); edita depois de aprovada.
+  const inReview  = raw.approved === false || raw.revisionRequested === true;
+  const isCreator = isAuthenticated && raw.userId === user?.id;
+  const reviewerOnly = isProfessor && inReview && !isCreator;
+  const canEdit   = isAuthor && !reviewerOnly;
   const DetailsMap: Record<string, React.FC<{ extras: Record<string, string>; pub: Publication }>> = {
     article: ArticleDetails, report: ReportDetails,
     presentation: PresentationDetails, thesis: ThesisDetails,
@@ -192,8 +197,8 @@ export default function PublicationDetailPage() {
                     });
                     setShowSuggest(false);
                     router.push("/dashboard?tab=requests");
-                  } catch {
-                    toast.error("Não foi possível enviar as sugestões");
+                  } catch (err) {
+                    toast.error("Não foi possível enviar as sugestões", { description: getErrorMessage(err) });
                   }
                 }}
               >
@@ -218,7 +223,7 @@ export default function PublicationDetailPage() {
               <Button variant="secondary" size="sm"><Pencil size={14} /> <span className="hidden sm:inline">Editar</span></Button>
             </Link>
           )}
-          {isProfessor && !isAuthor && (
+          {isProfessor && (!isAuthor || reviewerOnly) && (
             <Button
               variant="secondary"
               size="sm"

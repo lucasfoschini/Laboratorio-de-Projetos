@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import { getErrorMessage } from "@/lib/api/errors";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import NextImage from "next/image";
@@ -257,7 +258,7 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
       setEditingProfile(false);
       toast.success("Perfil atualizado com sucesso!");
     } catch (err: any) {
-      const msg = err?.response?.data?.message ?? "Erro ao salvar perfil.";
+      const msg = getErrorMessage(err, "Erro ao salvar perfil.");
       setProfileError(msg);
       toast.error("Erro ao salvar perfil", { description: msg });
     } finally {
@@ -272,8 +273,8 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
       .then(() => {
         toast.success(status === "APPROVED" ? "Solicitação aprovada!" : "Solicitação rejeitada.");
       })
-      .catch(() => {
-        toast.error("Erro ao processar solicitação", { description: "Tente novamente." });
+      .catch((err) => {
+        toast.error("Erro ao processar solicitação", { description: getErrorMessage(err) });
       });
   };
 
@@ -296,14 +297,14 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
     setProcessingPubId(id);
     approvePubMut.mutateAsync(id)
       .then(() => toast.success("Publicação aprovada e publicada!"))
-      .catch(() => toast.error("Erro ao aprovar publicação", { description: "Tente novamente." }));
+      .catch((err) => toast.error("Erro ao aprovar publicação", { description: getErrorMessage(err) }));
   };
 
   const handleRejectPub = (id: string, reason?: string) => {
     setProcessingPubId(id);
     rejectPubMut.mutateAsync({ id, reason })
       .then(() => toast.success("Publicação recusada. O autor será notificado."))
-      .catch(() => toast.error("Erro ao recusar publicação", { description: "Tente novamente." }));
+      .catch((err) => toast.error("Erro ao recusar publicação", { description: getErrorMessage(err) }));
   };
 
   const ownedProjects  = myProjects.filter((p: any) => p.isOwner);
@@ -644,13 +645,15 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
                                   toast.promise(deleteMut.mutateAsync(p.id), {
                                     loading: "Excluindo projeto...",
                                     success: "Projeto excluído com sucesso.",
-                                    error: "Erro ao excluir projeto.",
+                                    error: (err) => getErrorMessage(err, "Não foi possível excluir o projeto."),
                                   }),
                               },
                               cancel: { label: "Cancelar", onClick: () => {} },
                             });
                           }}
-                          className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/80 dark:bg-neutral-800/80 text-neutral-400 opacity-0 group-hover:opacity-100 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-all shadow-sm"
+                          aria-label={`Excluir o projeto ${p.title}`}
+                          title="Excluir projeto"
+                          className="absolute top-3 right-3 p-1.5 rounded-lg bg-white/80 dark:bg-neutral-800/80 text-neutral-400 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-950 transition-all shadow-sm"
                         >
                           <Trash2 size={13} />
                         </button>

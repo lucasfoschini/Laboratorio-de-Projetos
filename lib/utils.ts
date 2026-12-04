@@ -46,3 +46,16 @@ export const TYPE_LABELS: Record<string, string> = {
   presentation: "Apresentação",
   thesis:       "Monografia",
 };
+/** Tags digitadas separadas por ponto ("robótica. sensores. CLP"), regra do dono do produto.
+ *  Ponto dentro da palavra (Node.js) não separa; vírgula também é aceita. Remove repetidas. */
+export function parseTags(text?: string | null): string[] {
+  const seen = new Set<string>();
+  return (text ?? "").split(/,|\.(?=\s|$)/).map((t) => t.trim()).filter((t) => {
+    const key = t.toLowerCase();
+    if (!t || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export const joinTags = (tags: string[]) => tags.join(". ");
