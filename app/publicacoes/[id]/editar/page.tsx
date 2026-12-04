@@ -11,6 +11,7 @@ import { usePublication, useUpdatePublication, useDashboardProjects, useMarkNoti
 import { useAuth } from "@/contexts/auth";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { uploadImage } from "@/lib/api/axios";
 
 /* ── Helpers de formulário (mesmos da page de criação) ────────────── */
 
@@ -494,18 +495,13 @@ export default function EditarPublicacaoPage() {
                     input.onchange = async (e: any) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const fd = new FormData();
-                      fd.append("file", file);
-                      fd.append("upload_preset", "labex_uploads");
-                      fd.append("cloud_name", "dbsn1ch65");
                       try {
-                        const res = await fetch("https://api.cloudinary.com/v1_1/dbsn1ch65/image/upload", { method: "POST", body: fd });
-                        const data = await res.json();
-                        if (data.secure_url) {
-                          const existing = form.images ? form.images.split("\n").filter(Boolean) : [];
-                          setForm({ ...form, images: [...existing, data.secure_url].join("\n") });
-                        }
-                      } catch {}
+                        const url = await uploadImage(file);
+                        const existing = form.images ? form.images.split("\n").filter(Boolean) : [];
+                        setForm({ ...form, images: [...existing, url].join("\n") });
+                      } catch {
+                        toast.error("Erro ao fazer upload da imagem.");
+                      }
                     };
                     input.click();
                   }}

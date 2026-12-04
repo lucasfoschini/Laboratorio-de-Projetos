@@ -1,9 +1,7 @@
-// A9: headers de segurança. A CSP aplicada só tem diretivas que não quebram o app;
-// a política completa fica em Report-Only até ser validada em produção.
-// shortcut: script-src com 'unsafe-inline' (Next sem nonce); trocar por nonce via middleware quando a CSP for aplicada.
+// A9: headers de segurança. CSP completa aplicada depois de validada em Report-Only em produção (2026-12-04).
+// shortcut: script-src com 'unsafe-inline' (Next sem nonce); trocar por nonce via middleware se precisar de proteção total contra XSS inline.
 const isDev = process.env.NODE_ENV !== "production";
-const CSP_ENFORCED = "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'";
-const CSP_REPORT_ONLY = [
+const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
@@ -11,12 +9,14 @@ const CSP_REPORT_ONLY = [
   "font-src 'self' data:",
   `connect-src 'self' https://api.cloudinary.com${isDev ? " ws:" : ""}`,
   "frame-src 'none'",
-  CSP_ENFORCED,
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
 ].join("; ");
 
 const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy",             value: CSP_ENFORCED },
-  { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
+  { key: "Content-Security-Policy",             value: CSP },
   { key: "Strict-Transport-Security",           value: "max-age=63072000; includeSubDomains" },
   { key: "X-Frame-Options",                     value: "DENY" },
   { key: "X-Content-Type-Options",              value: "nosniff" },

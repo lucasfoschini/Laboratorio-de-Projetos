@@ -142,6 +142,28 @@ export const dashboardApi = {
   subscribedActivity:  (signal?: AbortSignal) => api.get("/dashboard/subscribed-activity",  { signal }),
 };
 
+// A7: upload assinado. A API (exige login) devolve a assinatura; o Cloudinary recusa upload sem ela.
+interface UploadSignature {
+  cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string; allowedFormats: string;
+}
+
+/** Envia uma imagem ao Cloudinary com assinatura da API e devolve a URL pública. Lança erro se falhar. */
+export async function uploadImage(file: File): Promise<string> {
+  const { data: s } = await api.post<UploadSignature>("/uploads/signature");
+  const fd = new FormData();
+  fd.append("file",            file);
+  fd.append("api_key",         s.apiKey);
+  fd.append("timestamp",       String(s.timestamp));
+  fd.append("signature",       s.signature);
+  fd.append("folder",          s.folder);
+  fd.append("allowed_formats", s.allowedFormats);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${s.cloudName}/image/upload`, { method: "POST", body: fd });
+  if (!res.ok) throw new Error("Falha no upload");
+  const data = await res.json();
+  if (!data.secure_url) throw new Error("Falha no upload");
+  return data.secure_url as string;
+}
+
 export const usersApi = {
   search:   (q: string)                        => api.get("/users/search", { params: { q } }),
   me:       ()                                 => api.get("/users/me"),

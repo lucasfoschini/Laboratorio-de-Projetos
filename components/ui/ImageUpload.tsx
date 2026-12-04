@@ -4,9 +4,7 @@ import { useRef, useState } from "react";
 import NextImage from "next/image";
 import { Upload, X, Loader2, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const CLOUD_NAME  = "dbsn1ch65";
-const UPLOAD_PRESET = "labex_uploads";
+import { uploadImage } from "@/lib/api/axios";
 
 interface ImageUploadProps {
   value?:       string;
@@ -46,20 +44,7 @@ export function ImageUpload({
     setUploading(true);
 
     try {
-      const formData = new FormData();
-      formData.append("file",         file);
-      formData.append("upload_preset", UPLOAD_PRESET);
-      formData.append("cloud_name",    CLOUD_NAME);
-
-      const res  = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
-        method: "POST",
-        body:   formData,
-      });
-
-      if (!res.ok) throw new Error("Falha no upload");
-
-      const data = await res.json();
-      onChange(data.secure_url);
+      onChange(await uploadImage(file));
     } catch {
       setError("Erro ao fazer upload. Tente novamente.");
     } finally {
