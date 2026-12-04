@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, createContext, useContext } from "react";
+import { parseTags, joinTags } from "@/lib/utils";
 import { BookOpen, Plus, Search, X, AlertCircle, UserPlus, Loader2, Clock, Sparkles } from "lucide-react";
 import { useDebounce } from "@/lib/hooks/useDebounce";
 import { Input, Button, EmptyState, Skeleton } from "@/components/ui";
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { PublicationType } from "@/types";
 import { aiApi, uploadImage } from "@/lib/api/axios";
 import { toast } from "sonner";
+import { getErrorMessage, getFieldErrors } from "@/lib/api/errors";
 
 const TYPE_OPTIONS: { value: PublicationType | "all"; label: string }[] = [
   { value: "all",          label: "Todos"          },
@@ -41,11 +43,19 @@ function SuggestBtn({ onClick, loading }: { onClick: () => void; loading: boolea
 
 /* ── Formulários por tipo ────────────────────────────────────────── */
 
-function FieldGroup({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+// BUG-02: erros de validação por campo (da API ou do próprio formulário), mostrados junto ao campo.
+const FieldErrorsContext = createContext<Record<string, string>>({});
+
+function FieldGroup({ label, required, children, name, hint }: { label: string; required?: boolean; children: React.ReactNode; name?: string; hint?: string }) {
+  const errors = useContext(FieldErrorsContext);
+  const error = name ? errors[name] : undefined;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex flex-col gap-1.5", error && "[&_input]:border-danger-500 [&_textarea]:border-danger-500")}>
       <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}{required && <span className="text-danger-500 ml-0.5">*</span>}</label>
       {children}
+      {error
+        ? <p role="alert" className="text-xs text-danger-500 flex items-center gap-1"><AlertCircle size={12} /> {error}</p>
+        : hint && <p className="text-xs text-neutral-500 dark:text-neutral-400">{hint}</p>}
     </div>
   );
 }
@@ -54,37 +64,52 @@ const inp = "w-full h-10 rounded-xl border border-neutral-300 dark:border-neutra
 const ta  = "w-full rounded-xl border border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100";
 const sel = "h-10 w-full rounded-xl border border-neutral-300 dark:border-neutral-600 px-3 text-sm bg-white dark:bg-neutral-800 dark:text-neutral-100 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all";
 
-function FormArticle({ form, set, projects }: any) {
+/** BUG-03/BUG-05: sugestões da IA. Não apaga o que o usuário escreveu: tags são somadas às
+ *  existentes (sem repetir) e o resumo só é substituído com confirmação. Botão desabilitado durante a chamada. */
+type PubForm = typeof EMPTY_FORM;
+function useAiSuggest(form: PubForm, set: (updater: (f: PubForm) => PubForm) => void, pubType: string) {
   const [loadingTags, setLoadingTags]         = useState(false);
   const [loadingAbstract, setLoadingAbstract] = useState(false);
 
   const suggestTags = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
+    if (loadingTags) return;
+    if (!form.title.trim()) return toast.error("Preencha o título antes de pedir sugestões.");
     setLoadingTags(true);
     try {
-      const { data } = await aiApi.suggestTags({ title: form.title, description: form.abstract, pubType: "ARTICLE" });
-      set({ ...form, tags: data.result });
-      toast.success("Tags sugeridas!");
-    } catch { toast.error("Erro ao gerar sugestões."); }
+      const { data } = await aiApi.suggestTags({ title: form.title, description: form.abstract || undefined, pubType });
+      set((f) => ({ ...f, tags: mergeTags(f.tags, data.result) }));
+      toast.success("Tags sugeridas! Revise e edite à vontade.");
+    } catch (err) { toast.error(getErrorMessage(err, "Não foi possível sugerir tags. Preencha manualmente.")); }
     finally { setLoadingTags(false); }
   };
 
   const suggestAbstract = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
+    if (loadingAbstract) return;
+    if (!form.title.trim()) return toast.error("Preencha o título antes de gerar o resumo.");
     setLoadingAbstract(true);
     try {
-      const { data } = await aiApi.suggestAbstract({ title: form.title, pubType: "ARTICLE" });
-      set({ ...form, abstract: data.result });
-      toast.success("Resumo sugerido!");
-    } catch { toast.error("Erro ao gerar resumo."); }
+      const { data } = await aiApi.suggestAbstract({ title: form.title, pubType });
+      if (form.abstract.trim() && !window.confirm("Substituir o resumo atual pelo texto sugerido pela IA?")) return;
+      set((f) => ({ ...f, abstract: data.result }));
+      toast.success("Resumo sugerido! Revise e edite antes de enviar.");
+    } catch (err) { toast.error(getErrorMessage(err, "Não foi possível gerar o resumo. Escreva manualmente.")); }
     finally { setLoadingAbstract(false); }
   };
 
+  return { loadingTags, loadingAbstract, suggestTags, suggestAbstract };
+}
+
+/** Soma as tags sugeridas às digitadas, sem repetir. */
+const mergeTags = (current: string, suggested: string) => joinTags(parseTags(`${current}. ${suggested}`));
+
+function FormArticle({ form, set, projects }: any) {
+  const { loadingTags, loadingAbstract, suggestTags, suggestAbstract } = useAiSuggest(form, set, "ARTICLE");
+
   return (
     <div className="grid md:grid-cols-2 gap-4">
-      <FieldGroup label="Título" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do artigo" /></FieldGroup>
+      <FieldGroup label="Título" name="title" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do artigo" /></FieldGroup>
       <FieldGroup label="Ano" required><input type="number" min="1900" max="2100" className={inp} value={form.year} onChange={e => set({ ...form, year: e.target.value })} /></FieldGroup>
-      <FieldGroup label="Resumo / Abstract" required>
+      <FieldGroup label="Resumo / Abstract" name="abstract" hint="Mínimo de 10 caracteres." required>
         <div className="flex gap-2 items-start">
           <div className="flex-1"><RichTextarea rows={3} value={form.abstract} onChange={(v) => set({ ...form, abstract: v })} placeholder="Descreva o conteúdo e contribuições..." /></div>
           <div className="pt-0.5"><SuggestBtn onClick={suggestAbstract} loading={loadingAbstract} /></div>
@@ -107,25 +132,12 @@ function FormArticle({ form, set, projects }: any) {
 }
 
 function FormReport({ form, set, projects }: any) {
-  const [loadingTags, setLoadingTags]         = useState(false);
-  const [loadingAbstract, setLoadingAbstract] = useState(false);
-  const suggestTags = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingTags(true);
-    try { const { data } = await aiApi.suggestTags({ title: form.title, pubType: "REPORT" }); set({ ...form, tags: data.result }); toast.success("Tags sugeridas!"); }
-    catch { toast.error("Erro ao gerar sugestões."); } finally { setLoadingTags(false); }
-  };
-  const suggestAbstract = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingAbstract(true);
-    try { const { data } = await aiApi.suggestAbstract({ title: form.title, pubType: "REPORT" }); set({ ...form, abstract: data.result }); toast.success("Resumo sugerido!"); }
-    catch { toast.error("Erro ao gerar resumo."); } finally { setLoadingAbstract(false); }
-  };
+  const { loadingTags, loadingAbstract, suggestTags, suggestAbstract } = useAiSuggest(form, set, "REPORT");
   return (
     <div className="grid md:grid-cols-2 gap-4">
-      <FieldGroup label="Título" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do relatório" /></FieldGroup>
+      <FieldGroup label="Título" name="title" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do relatório" /></FieldGroup>
       <FieldGroup label="Ano" required><input type="number" min="1900" max="2100" className={inp} value={form.year} onChange={e => set({ ...form, year: e.target.value })} /></FieldGroup>
-      <FieldGroup label="Resumo" required>
+      <FieldGroup label="Resumo" name="abstract" hint="Mínimo de 10 caracteres." required>
         <div className="flex gap-2 items-start"><div className="flex-1"><RichTextarea rows={3} value={form.abstract} onChange={(v) => set({ ...form, abstract: v })} placeholder="Descreva o conteúdo..." /></div><div className="pt-0.5"><SuggestBtn onClick={suggestAbstract} loading={loadingAbstract} /></div></div>
       </FieldGroup>
       <div className="flex flex-col gap-4">
@@ -158,25 +170,12 @@ function FormReport({ form, set, projects }: any) {
 }
 
 function FormPresentation({ form, set, projects }: any) {
-  const [loadingTags, setLoadingTags]         = useState(false);
-  const [loadingAbstract, setLoadingAbstract] = useState(false);
-  const suggestTags = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingTags(true);
-    try { const { data } = await aiApi.suggestTags({ title: form.title, pubType: "PRESENTATION" }); set({ ...form, tags: data.result }); toast.success("Tags sugeridas!"); }
-    catch { toast.error("Erro ao gerar sugestões."); } finally { setLoadingTags(false); }
-  };
-  const suggestAbstract = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingAbstract(true);
-    try { const { data } = await aiApi.suggestAbstract({ title: form.title, pubType: "PRESENTATION" }); set({ ...form, abstract: data.result }); toast.success("Resumo sugerido!"); }
-    catch { toast.error("Erro ao gerar resumo."); } finally { setLoadingAbstract(false); }
-  };
+  const { loadingTags, loadingAbstract, suggestTags, suggestAbstract } = useAiSuggest(form, set, "PRESENTATION");
   return (
     <div className="grid md:grid-cols-2 gap-4">
-      <FieldGroup label="Título" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título da apresentação" /></FieldGroup>
+      <FieldGroup label="Título" name="title" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título da apresentação" /></FieldGroup>
       <FieldGroup label="Data" required><input type="date" className={inp} value={form.eventDate} onChange={e => set({ ...form, eventDate: e.target.value })} /></FieldGroup>
-      <FieldGroup label="Resumo" required>
+      <FieldGroup label="Resumo" name="abstract" hint="Mínimo de 10 caracteres." required>
         <div className="flex gap-2 items-start"><div className="flex-1"><RichTextarea rows={3} value={form.abstract} onChange={(v) => set({ ...form, abstract: v })} placeholder="Descreva o conteúdo..." /></div><div className="pt-0.5"><SuggestBtn onClick={suggestAbstract} loading={loadingAbstract} /></div></div>
       </FieldGroup>
       <div className="flex flex-col gap-4">
@@ -208,25 +207,12 @@ function FormPresentation({ form, set, projects }: any) {
 }
 
 function FormThesis({ form, set, projects }: any) {
-  const [loadingTags, setLoadingTags]         = useState(false);
-  const [loadingAbstract, setLoadingAbstract] = useState(false);
-  const suggestTags = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingTags(true);
-    try { const { data } = await aiApi.suggestTags({ title: form.title, pubType: "THESIS" }); set({ ...form, tags: data.result }); toast.success("Tags sugeridas!"); }
-    catch { toast.error("Erro ao gerar sugestões."); } finally { setLoadingTags(false); }
-  };
-  const suggestAbstract = async () => {
-    if (!form.title) return toast.error("Preencha o título antes de sugerir.");
-    setLoadingAbstract(true);
-    try { const { data } = await aiApi.suggestAbstract({ title: form.title, pubType: "THESIS" }); set({ ...form, abstract: data.result }); toast.success("Resumo sugerido!"); }
-    catch { toast.error("Erro ao gerar resumo."); } finally { setLoadingAbstract(false); }
-  };
+  const { loadingTags, loadingAbstract, suggestTags, suggestAbstract } = useAiSuggest(form, set, "THESIS");
   return (
     <div className="grid md:grid-cols-2 gap-4">
-      <FieldGroup label="Título" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do TCC/monografia" /></FieldGroup>
+      <FieldGroup label="Título" name="title" required><input className={inp} value={form.title} onChange={e => set({ ...form, title: e.target.value })} placeholder="Título do TCC/monografia" /></FieldGroup>
       <FieldGroup label="Ano" required><input type="number" min="1900" max="2100" className={inp} value={form.year} onChange={e => set({ ...form, year: e.target.value })} /></FieldGroup>
-      <FieldGroup label="Resumo" required>
+      <FieldGroup label="Resumo" name="abstract" hint="Mínimo de 10 caracteres." required>
         <div className="flex gap-2 items-start"><div className="flex-1"><RichTextarea rows={3} value={form.abstract} onChange={(v) => set({ ...form, abstract: v })} placeholder="Descreva o conteúdo e contribuições..." /></div><div className="pt-0.5"><SuggestBtn onClick={suggestAbstract} loading={loadingAbstract} /></div></div>
       </FieldGroup>
       <div className="flex flex-col gap-4">
@@ -287,6 +273,7 @@ export default function PublicacoesPage() {
   const [pubType,  setPubType]      = useState("ARTICLE");
   const [form,     setForm]         = useState({ ...EMPTY_FORM });
   const [formError, setFormError]   = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [selectedAuthors, setSelectedAuthors] = useState<any[]>([]);
 
   const {
@@ -375,8 +362,12 @@ export default function PublicacoesPage() {
   const handleCreate = async () => {
     try {
       setFormError("");
-      if (!form.title.trim())    { setFormError("Título obrigatório"); return; }
-      if (!form.abstract.trim()) { setFormError("Resumo obrigatório"); return; }
+      setFieldErrors({});
+      // Mesmos mínimos da API (createPublicationSchema); o formulário continua preenchido.
+      const localErrors: Record<string, string> = {};
+      if (form.title.trim().length < 3)     localErrors.title    = form.title.trim() ? "O título deve ter pelo menos 3 caracteres." : "Informe o título.";
+      if (form.abstract.trim().length < 10) localErrors.abstract = form.abstract.trim() ? "O resumo deve ter pelo menos 10 caracteres." : "Informe o resumo.";
+      if (Object.keys(localErrors).length) { setFieldErrors(localErrors); setFormError("Revise os campos destacados."); return; }
       if (!form.projectId)       { setFormError("Selecione um projeto"); return; }
       const yearNum = parseInt(form.year);
       if (isNaN(yearNum) || yearNum < 1900 || yearNum > 2100) { setFormError("Ano inválido"); return; }
@@ -386,7 +377,7 @@ export default function PublicacoesPage() {
         ? parseInt(form.eventDate.slice(0, 4)) || yearNum
         : yearNum;
 
-      await createMutation.mutateAsync({
+      const { data: created } = await createMutation.mutateAsync({
         title:      form.title,
         abstract:   buildAbstractWithExtras(),
         content:    form.content || undefined,
@@ -397,14 +388,15 @@ export default function PublicacoesPage() {
         journal:    form.journal    || undefined,
         doi:        form.doi        || undefined,
         zenodoLink: form.zenodoLink || undefined,
-        tags:       form.tags ? form.tags.split(",").map(t => t.trim()).filter(Boolean) : [],
+        tags:       parseTags(form.tags),
         projectId:  form.projectId,
         authorIds:  Array.from(new Set([...selectedAuthors.map((a: any) => a.id), user?.id])).filter(Boolean),
       });
       setForm({ ...EMPTY_FORM });
       setSelectedAuthors([]);
       setShowForm(false);
-      if (user?.role === "student") {
+      // Só o dono do projeto publica direto (regra C2); os demais casos vão para revisão.
+      if (!(created as { approved?: boolean })?.approved) {
         toast.success("Publicação enviada para aprovação", {
           description: "O professor responsável foi notificado.",
         });
@@ -412,11 +404,12 @@ export default function PublicacoesPage() {
         toast.success("Publicação criada com sucesso");
       }
     } catch (err: any) {
-      setFormError(err?.response?.data?.message ?? "Erro ao criar publicação.");
+      setFieldErrors(getFieldErrors(err));
+      setFormError(getErrorMessage(err, "Não foi possível criar a publicação. Tente novamente."));
     }
   };
 
-  const resetForm = () => { setForm({ ...EMPTY_FORM }); setFormError(""); setShowForm(false); setSelectedAuthors([]); };
+  const resetForm = () => { setForm({ ...EMPTY_FORM }); setFormError(""); setFieldErrors({}); setShowForm(false); setSelectedAuthors([]); };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -480,10 +473,12 @@ export default function PublicacoesPage() {
               </div>
             )}
 
+            <FieldErrorsContext.Provider value={fieldErrors}>
             {pubType === "ARTICLE"      && <FormArticle      form={form} set={setForm} projects={myProjects} />}
             {pubType === "REPORT"       && <FormReport       form={form} set={setForm} projects={myProjects} />}
             {pubType === "PRESENTATION" && <FormPresentation form={form} set={setForm} projects={myProjects} />}
             {pubType === "THESIS"       && <FormThesis       form={form} set={setForm} projects={myProjects} />}
+            </FieldErrorsContext.Provider>
 
             {/* ── Author Picker (membros do projeto selecionado) ── */}
             {/* ── Author Picker (membros do projeto selecionado) ── */}
@@ -496,7 +491,7 @@ export default function PublicacoesPage() {
                   <UserPlus size={14} className="text-emerald-600" />
                   <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Selecionar autores do projeto</p>
                 </div>
-                <p className="text-xs text-neutral-400 mb-3">Clique nos membros do projeto para adicioná-los como autores.</p>
+                <p className="text-xs text-neutral-400 mb-3">Clique nos membros do projeto para adicioná-los como autores. <a href="/ajuda#coautores" className="text-emerald-600 hover:underline">Como funciona a coautoria?</a></p>
                 <div className="flex flex-wrap gap-2">
                   {selectedProjectMembers.map((m: any) => {
                     const isCurrentUser = m.id === user?.id;
@@ -565,8 +560,8 @@ export default function PublicacoesPage() {
                             const url = await uploadImage(file);
                             const existing = form.images ? form.images.split("\n").filter(Boolean) : [];
                             setForm({ ...form, images: [...existing, url].join("\n") });
-                          } catch {
-                            toast.error("Erro ao fazer upload da imagem.");
+                          } catch (err) {
+                            toast.error("Erro ao fazer upload da imagem.", { description: getErrorMessage(err) });
                           }
                         };
                         input.click();

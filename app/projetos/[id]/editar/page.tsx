@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { parseTags, joinTags } from "@/lib/utils";
+import { getErrorMessage } from "@/lib/api/errors";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -76,7 +78,7 @@ export default function EditarProjetoPage() {
       escopo:              project.escopo       ?? "",
       contactEmail:        project.contactEmail ?? "",
       contactInfo:         project.contactInfo  ?? "",
-      tags:                (project.tags ?? []).join(", "),
+      tags:                joinTags(project.tags ?? []),
       status:              statusMap[project.status] ?? "ABERTO",
     });
   }, [project, reset]);
@@ -115,12 +117,12 @@ export default function EditarProjetoPage() {
           escopo:              data.escopo ?? data.description,
           contactEmail:        data.contactEmail || undefined,
           contactInfo:         data.contactInfo  || undefined,
-          tags:                data.tags ? data.tags.split(",").map((t: string) => t.trim()).filter(Boolean) : [],
+          tags:                parseTags(data.tags),
         },
       });
       router.push(`/projetos/${id}`);
     } catch (err: any) {
-      setApiError(err?.response?.data?.message ?? "Erro ao atualizar projeto.");
+      setApiError(getErrorMessage(err, "Erro ao atualizar projeto."));
     }
   };
 
@@ -190,7 +192,7 @@ export default function EditarProjetoPage() {
                 <p className="text-xs text-brand-600 mt-1">{selectedAreas.length} área{selectedAreas.length !== 1 ? "s" : ""} selecionada{selectedAreas.length !== 1 ? "s" : ""}</p>
               )}
             </Field>
-            <Field label="Tags (separadas por vírgula)">
+            <Field label="Tags (separadas por ponto)">
               <input placeholder="Ex: soldagem. mecatrônica. automação" className={inputCls()} {...register("tags")} />
             </Field>
           </div>

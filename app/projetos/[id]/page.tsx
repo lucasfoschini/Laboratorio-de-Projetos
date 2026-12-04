@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { getErrorMessage } from "@/lib/api/errors";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import NextImage from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ import { z } from "zod";
 import {
   useProject, useSubscriptionStatus, useSubscribe,
   useJoinRequest, useProjectPosts, useCreatePost, useUpdatePost, useDeletePost,
-  useLeaveProject, useRemoveMember,
+  useLeaveProject, useRemoveMember, useDeleteProject,
   useActivities, useActivity, useCreateActivity, useToggleActivity, useDeleteActivity,
   useUpdateProject,
 } from "@/lib/hooks/useQueries";
@@ -61,6 +62,7 @@ const MEDIA_ICON: Record<string, React.ElementType> = {
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, isAuthenticated } = useAuth();
 
   // ── State ──
@@ -110,6 +112,7 @@ export default function ProjectDetailPage() {
   const updatePostMut     = useUpdatePost();
   const deletePostMut     = useDeletePost();
   const leaveMut          = useLeaveProject();
+  const deleteProjectMut  = useDeleteProject();
   const removeMemberMut   = useRemoveMember();
   const finalizeMut       = useUpdateProject();
   const createActivityMut = useCreateActivity();
@@ -121,8 +124,8 @@ export default function ProjectDetailPage() {
       await finalizeMut.mutateAsync({ id, data: { status: "FINALIZADO" } });
       setShowFinalizeModal(false);
       toast.success("Projeto finalizado com sucesso.");
-    } catch {
-      toast.error("Erro ao finalizar projeto.");
+    } catch (err) {
+      toast.error("Erro ao finalizar projeto.", { description: getErrorMessage(err) });
     }
   }, [finalizeMut, id]);
 
@@ -171,7 +174,7 @@ export default function ProjectDetailPage() {
       setShowJoinForm(false);
       toast.success("Solicitação enviada!", { description: "O criador do projeto será notificado." });
     } catch (err: any) {
-      const msg = (err?.response?.data?.message ?? "") as string;
+      const msg = (getErrorMessage(err, "")) as string;
       if (err?.response?.status === 429) {
         setJoinError(msg || "Você atingiu o limite de recusas para este projeto.");
         toast.error("Solicitação bloqueada", { description: msg || "Você atingiu o limite de recusas para este projeto." });
@@ -201,14 +204,10 @@ export default function ProjectDetailPage() {
       const media = postMedia.filter(m => m.url.trim()).map(m => ({ type: m.type || "ARTICLE_LINK", url: m.url, title: m.title || undefined }));
       await createPostMut.mutateAsync({ projectId: id, data: { title: data.title, content: data.content, media: media.length > 0 ? media : undefined } });
       setShowPostForm(false); setPostMedia([]); postForm.reset();
-      
-      if (user?.role === "professor" || isOwner) {
-        toast.success("Atualização publicada com sucesso!");
-      } else {
-        toast.success("Atualização enviada para análise!", { description: "Foi encaminhada ao professor responsável." });
-      }
+      // BUG-01: tópicos não passam por aprovação (o model Post não tem status); são publicados na hora.
+      toast.success("Tópico publicado com sucesso!");
     } catch (err: any) { 
-      const msg = err?.response?.data?.message ?? "Erro ao publicar.";
+      const msg = getErrorMessage(err, "Erro ao publicar.");
       setPostError(msg); 
       toast.error("Erro ao publicar", { description: msg });
     }
@@ -222,7 +221,7 @@ export default function ProjectDetailPage() {
       setEditingPost(null); setEditMedia([]);
       toast.success("Atualização salva!");
     } catch (err: any) { 
-      const msg = err?.response?.data?.message ?? "Erro ao salvar.";
+      const msg = getErrorMessage(err, "Erro ao salvar.");
       setPostError(msg); 
       toast.error("Erro ao salvar", { description: msg });
     }
@@ -286,6 +285,24 @@ export default function ProjectDetailPage() {
               <Pencil size={13} /> Editar projeto
             </button>
           </Link>
+          {/* FEATURE-01: exclusão também aqui, ao lado de Editar (antes só existia um ícone oculto no Dashboard). */}
+          <button
+            onClick={() => toast("Excluir este projeto?", {
+              description: `"${project.title}" será removido permanentemente, com atualizações, atividades e publicações vinculadas.`,
+              action: {
+                label: "Excluir",
+                onClick: () => toast.promise(deleteProjectMut.mutateAsync(id).then(() => router.push("/dashboard?tab=projects")), {
+                  loading: "Excluindo projeto...",
+                  success: "Projeto excluído com sucesso.",
+                  error: (err) => getErrorMessage(err, "Não foi possível excluir o projeto."),
+                }),
+              },
+              cancel: { label: "Cancelar", onClick: () => {} },
+            })}
+            className="inline-flex items-center gap-1.5 text-sm text-danger-600 hover:text-danger-800 font-medium px-3 py-1.5 rounded-lg hover:bg-danger-50 transition-all border border-danger-200"
+          >
+            <Trash2 size={13} /> Excluir projeto
+          </button>
         </div>
       )}
 
@@ -575,9 +592,9 @@ export default function ProjectDetailPage() {
                             setActivityForm({ title: "", description: "", dueDate: "", responsibleIds: [] });
                             setShowActivityForm(false);
                             toast.success("Atividade criada com sucesso!");
-                          } catch { 
-                            setActivityError("Erro ao criar atividade."); 
-                            toast.error("Erro ao criar atividade."); 
+                          } catch (err) { 
+                            setActivityError(getErrorMessage(err, "Erro ao criar atividade.")); 
+                            toast.error("Erro ao criar atividade.", { description: getErrorMessage(err) }); 
                           }
                         }}
                       >

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { getErrorMessage } from "@/lib/api/errors";
 import NextImage from "next/image";
 import { Upload, X, Loader2, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,8 +46,8 @@ export function ImageUpload({
 
     try {
       onChange(await uploadImage(file));
-    } catch {
-      setError("Erro ao fazer upload. Tente novamente.");
+    } catch (err) {
+      setError(getErrorMessage(err, "Não foi possível enviar a imagem. Use JPG, PNG, WEBP ou GIF de até 10 MB e tente novamente."));
     } finally {
       setUploading(false);
     }

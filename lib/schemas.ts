@@ -51,4 +51,10 @@ export const projectSchema = z.object({
 
 export type LoginSchema    = z.infer<typeof loginSchema>;
 export type RegisterSchema = z.infer<typeof registerSchema>;
+// BUG-06: na criação a API exige tempo (mín. 1) e escopo (mín. 5); o formulário avisa antes de enviar.
+export const projectCreateSchema = projectSchema.extend({
+  tempo:  z.string().trim().min(1, "Informe a duração estimada."),
+  escopo: z.string().trim().min(5, "O escopo detalhado deve ter pelo menos 5 caracteres."),
+});
+
 export type ProjectSchema  = z.infer<typeof projectSchema>;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { getErrorMessage } from "@/lib/api/errors";
 import NextImage from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save, User, Mail, Building2, GraduationCap, Loader2 } from "lucide-react";
@@ -93,10 +94,10 @@ export default function PerfilPage() {
         if (msgs.length) {
           setMsg({ type: "error", text: msgs.join(" | ") });
         } else {
-          setMsg({ type: "error", text: err?.response?.data?.message || "Erro ao salvar alterações." });
+          setMsg({ type: "error", text: getErrorMessage(err, "Erro ao salvar alterações.") });
         }
       } else {
-        const detail = err?.response?.data?.message || "Erro ao salvar alterações.";
+        const detail = getErrorMessage(err, "Erro ao salvar alterações.");
         setMsg({ type: "error", text: detail });
       }
     } finally {

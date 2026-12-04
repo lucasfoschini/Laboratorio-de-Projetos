@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { parseTags, joinTags } from "@/lib/utils";
+import { getErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +10,7 @@ import { ArrowLeft, FlaskConical, Search, X } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui";
-import { projectSchema, type ProjectSchema } from "@/lib/schemas";
+import { projectCreateSchema, type ProjectSchema } from "@/lib/schemas";
 import { useCreateProject } from "@/lib/hooks/useQueries";
 import { useAuth } from "@/contexts/auth";
 import { AREA_LABELS, cn } from "@/lib/utils";
@@ -26,7 +28,7 @@ const Field = ({ label, error, children }: { label: string; error?: string; chil
   <div className="flex flex-col gap-1.5">
     <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</label>
     {children}
-    {error && <p className="text-xs text-danger-500">{error}</p>}
+    {error && <p role="alert" className="text-xs text-danger-500">{error}</p>}
   </div>
 );
 
@@ -48,8 +50,8 @@ export default function NovoProjetoPage() {
   const [selectedAreas, setSelectedAreas]     = useState<string[]>([]);
   const [aiLoadingTags, setAiLoadingTags]     = useState(false);
 
-  const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
-    resolver: zodResolver(projectSchema),
+  const { register, handleSubmit, watch, setValue, setError, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
+    resolver: zodResolver(projectCreateSchema),
     defaultValues: { vacancies: 5, custo: 0 },
   });
 
@@ -116,7 +118,7 @@ export default function NovoProjetoPage() {
         escopo:              data.escopo ?? data.description,
         contactEmail:        data.contactEmail || undefined,
         contactInfo:         data.contactInfo  || undefined,
-        tags:                data.tags ? data.tags.split(",").map((t: string) => t.trim()).filter(Boolean) : [],
+        tags:                parseTags(data.tags),
         memberIds:           selectedMembers.map((m) => m.id),
       });
       toast.success("Projeto publicado com sucesso!", {
@@ -124,7 +126,11 @@ export default function NovoProjetoPage() {
       });
       router.push("/dashboard");
     } catch (err: any) {
-      const msg = err?.response?.data?.message ?? "Erro ao criar projeto.";
+      // Erros de validação da API aparecem no próprio campo; o formulário continua preenchido.
+      for (const [field, message] of Object.entries(getFieldErrors(err))) {
+        if (field in projectCreateSchema.shape) setError(field as keyof ProjectSchema, { message });
+      }
+      const msg = getErrorMessage(err, "Erro ao criar projeto.");
       setApiError(msg);
       toast.error("Erro ao publicar projeto", { description: msg });
     }
@@ -200,10 +206,11 @@ export default function NovoProjetoPage() {
                     setAiLoadingTags(true);
                     try {
                       const { data } = await aiApi.suggestTags({ title, description, area: selectedAreas[0] });
-                      setValue("tags", data.result);
-                      toast.success("Tags sugeridas pela IA!");
-                    } catch {
-                      toast.error("Erro ao gerar sugestões. Verifique a chave do Gemini.");
+                      // Soma às tags digitadas, sem repetir (BUG-05).
+                      setValue("tags", joinTags(parseTags(`${watch("tags") ?? ""}. ${data.result}`)));
+                      toast.success("Tags sugeridas pela IA! Revise e edite à vontade.");
+                    } catch (err) {
+                      toast.error(getErrorMessage(err, "Não foi possível sugerir tags. Preencha manualmente."));
                     } finally {
                       setAiLoadingTags(false);
                     }
@@ -238,7 +245,7 @@ export default function NovoProjetoPage() {
         <div className="p-6">
           <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Detalhes técnicos</h2>
           <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Duração estimada" error={errors.tempo?.message}>
+            <Field label="Duração estimada *" error={errors.tempo?.message}>
               <input placeholder="Ex: 6 meses, 1 ano" className={inputCls(errors.tempo?.message)} {...register("tempo")} />
             </Field>
             <Field label="Custo previsto (R$)">
@@ -246,8 +253,8 @@ export default function NovoProjetoPage() {
             </Field>
           </div>
           <div className="mt-4">
-            <Field label="Escopo detalhado">
-              <textarea rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas..." className={cn("rounded-xl border border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100")} {...register("escopo")} />
+            <Field label="Escopo detalhado *" error={errors.escopo?.message}>
+              <textarea rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas (mínimo de 5 caracteres)..." className={cn("rounded-xl border", errors.escopo?.message ? "border-danger-500" : "border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100")} {...register("escopo")} />
             </Field>
           </div>
         </div>

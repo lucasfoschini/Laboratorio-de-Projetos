@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getErrorMessage } from "@/lib/api/errors";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,6 +32,11 @@ export default function EsqueciSenhaPage() {
       const status = err?.response?.status;
       if (status === 429) {
         setApiError(err.response.data?.message ?? "Muitas tentativas. Tente novamente mais tarde.");
+        return;
+      }
+      // Falha de rede ou do servidor não é "e-mail enviado" (BUG-07); 4xx mantém a resposta neutra.
+      if (!err?.response || status >= 500) {
+        setApiError(getErrorMessage(err));
         return;
       }
       setSent(true);

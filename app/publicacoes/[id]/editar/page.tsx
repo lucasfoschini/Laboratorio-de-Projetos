@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { parseTags, joinTags } from "@/lib/utils";
+import { getErrorMessage } from "@/lib/api/errors";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, AlertCircle, Pencil, UserPlus, X } from "lucide-react";
@@ -225,7 +227,7 @@ export default function EditarPublicacaoPage() {
     newForm.journal = raw.journal || "";
     newForm.doi = raw.doi || "";
     newForm.zenodoLink = raw.downloadUrl || raw.zenodoLink || "";
-    newForm.tags = (raw.tags || []).join(", ");
+    newForm.tags = joinTags(raw.tags || []);
     newForm.content = raw.content || "";
     newForm.images = (raw.images || []).join("\n");
     newForm.references = (raw.references || []).join("\n");
@@ -267,6 +269,14 @@ export default function EditarPublicacaoPage() {
       raw.project?.professorId === user.id ||
       raw.project?.professor?.id === user.id
     );
+  }, [publication, user]);
+
+  // D11 (BUG-04): em revisão, o professor responsável só envia sugestões, mesmo sendo coautor (a API devolve 403).
+  const reviewerOnly = useMemo(() => {
+    const raw = publication as any;
+    if (!raw || !user) return false;
+    const inReview = raw.approved === false || raw.revisionRequested === true;
+    return inReview && raw.project?.ownerId === user.id && raw.userId !== user.id;
   }, [publication, user]);
 
   // Build abstract with extras (same logic as create page)
@@ -327,7 +337,7 @@ export default function EditarPublicacaoPage() {
           journal:    form.journal    || undefined,
           doi:        form.doi        || undefined,
           zenodoLink: form.zenodoLink || undefined,
-          tags:       form.tags ? form.tags.split(",").map(t => t.trim()).filter(Boolean) : [],
+          tags:       parseTags(form.tags),
           projectId:  form.projectId || undefined,
           authorIds:  Array.from(new Set([...selectedAuthors.map((a: any) => a.id), user?.id])).filter(Boolean),
         },
@@ -339,7 +349,7 @@ export default function EditarPublicacaoPage() {
       });
       router.push("/dashboard?tab=requests");
     } catch (err: any) {
-      setFormError(err?.response?.data?.message ?? "Erro ao atualizar publicação.");
+      setFormError(getErrorMessage(err, "Erro ao atualizar publicação."));
     }
   };
 
@@ -356,6 +366,24 @@ export default function EditarPublicacaoPage() {
   }
 
   /* ── Sem permissão ── */
+  if (reviewerOnly) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400">
+          <Pencil size={28} />
+        </div>
+        <h2 className="font-display font-bold text-xl text-neutral-800 dark:text-neutral-200 mb-2">Publicação em revisão</h2>
+        <p className="text-neutral-500 dark:text-neutral-400 mb-6">
+          Como professor responsável, durante a revisão você envia sugestões, aprova ou recusa. Os autores fazem as alterações.{" "}
+          <a href="/ajuda#editar-na-revisao" className="text-brand-600 hover:underline">Saiba mais</a>
+        </p>
+        <Link href={`/publicacoes/${id}`}>
+          <Button variant="secondary"><ArrowLeft size={15} /> Voltar e enviar sugestão</Button>
+        </Link>
+      </div>
+    );
+  }
+
   if (!canEdit) {
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
@@ -384,6 +412,7 @@ export default function EditarPublicacaoPage() {
           <div className="flex items-center gap-2">
             <Pencil size={18} className="text-emerald-600" />
             <h1 className="font-display font-bold text-xl text-neutral-800 dark:text-neutral-200">Editar publicação</h1>
+            <a href={isRevisionRequested ? "/ajuda#corrigir-reenviar" : "/ajuda#editar-na-revisao"} className="text-xs text-brand-600 hover:underline">Como funciona a revisão?</a>
           </div>
         </div>
 
@@ -499,8 +528,8 @@ export default function EditarPublicacaoPage() {
                         const url = await uploadImage(file);
                         const existing = form.images ? form.images.split("\n").filter(Boolean) : [];
                         setForm({ ...form, images: [...existing, url].join("\n") });
-                      } catch {
-                        toast.error("Erro ao fazer upload da imagem.");
+                      } catch (err) {
+                        toast.error("Erro ao fazer upload da imagem.", { description: getErrorMessage(err) });
                       }
                     };
                     input.click();

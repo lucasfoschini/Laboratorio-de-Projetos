@@ -15,6 +15,7 @@ const NAV = [
   { href: "/",            label: "Início"      },
   { href: "/projetos",    label: "Projetos"    },
   { href: "/publicacoes", label: "Publicações" },
+  { href: "/ajuda",       label: "Ajuda"       },
 ] as const;
 
 const NOTIF_SEEN_IDS_KEY = "@labativo:notif_seen_ids";

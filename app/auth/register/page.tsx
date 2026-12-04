@@ -48,7 +48,7 @@ export default function RegisterPage() {
         return;
       }
       if (status === 413) {
-        setApiError("Payload muito grande. Reduza o tamanho dos dados.");
+        setApiError("Os dados enviados são grandes demais. Reduza o tamanho dos campos.");
         return;
       }
 
