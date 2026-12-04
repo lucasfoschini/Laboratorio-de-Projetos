@@ -147,7 +147,7 @@ export default function PerfilPage() {
             leftIcon={<Mail size={16} className="text-neutral-400" />}
             value={email}
             disabled
-            hint="O e-mail não pode ser alterado."
+            hint="O e-mail não pode ser alterado. Ele aparece no seu perfil público, visível a qualquer visitante, para contato."
           />
 
           <Input
