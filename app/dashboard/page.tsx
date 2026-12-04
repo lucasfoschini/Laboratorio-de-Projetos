@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import {
   ArrowRight, Bell, BookmarkCheck, CheckCircle2, Clock,
   FlaskConical, LayoutDashboard, Loader2, PlusCircle, Settings,
-  Trash2, Users, XCircle, Pencil, X, Check, BookOpen, ExternalLink, MessageSquare,
+  Trash2, Users, XCircle, Pencil, X, Check, BookOpen, MessageSquare,
 } from "lucide-react";
 import { Badge, Avatar, Button, Skeleton } from "@/components/ui";
 import { ProjectCard } from "@/components/ui/ProjectCard";
@@ -142,10 +142,9 @@ function PendingPublicationsSection({
             <div className="flex-1 min-w-0">
               <Link
                 href={`/publicacoes/${pub.id}`}
-                target="_blank"
                 className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 hover:text-brand-600 transition-colors truncate block"
               >
-                {pub.title} <ExternalLink size={10} className="inline ml-0.5 opacity-50" />
+                {pub.title}
               </Link>
               <p className="text-[11px] text-neutral-400 mt-0.5">
                 {pub.authors?.map((a: any) => a.name).join(", ") || pub.user?.name || "Sem autor"} · {pub.year}
