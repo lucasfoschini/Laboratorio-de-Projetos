@@ -1,16 +1,16 @@
 import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { cn, AREA_LABELS } from "@/lib/utils";
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes } from "react";
 
 // ─── Badge ────────────────────────────────────────────────────────────────────
 type BadgeVariant = "brand" | "success" | "warning" | "neutral" | "danger";
 
 const badgeStyles: Record<BadgeVariant, string> = {
-  brand:   "bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-950 dark:text-brand-300 dark:ring-brand-800",
-  success: "bg-success-50 text-success-700 ring-green-200 dark:bg-green-950 dark:text-green-300 dark:ring-green-800",
-  warning: "bg-warning-50 text-warning-700 ring-yellow-200 dark:bg-yellow-950 dark:text-yellow-300 dark:ring-yellow-800",
-  neutral: "bg-neutral-100 text-neutral-600 ring-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:ring-neutral-700",
-  danger:  "bg-danger-50 text-danger-700 ring-red-200 dark:bg-red-950 dark:text-red-300 dark:ring-red-800",
+  brand:   "bg-signal-soft text-signal-text ring-signal/40",
+  success: "bg-ok-soft text-ok ring-ok/30",
+  warning: "bg-warn-soft text-warn ring-warn/30",
+  neutral: "bg-sunken text-muted ring-line",
+  danger:  "bg-bad-soft text-bad ring-bad/30",
 };
 
 export function Badge({ children, variant = "neutral", className }: {
@@ -20,7 +20,7 @@ export function Badge({ children, variant = "neutral", className }: {
 }) {
   return (
     <span className={cn(
-      "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ring-1",
+      "inline-flex items-center gap-1 h-6 px-2 rounded font-mono text-[11px] leading-none font-medium uppercase tracking-[0.06em] whitespace-nowrap ring-1 ring-inset",
       badgeStyles[variant],
       className,
     )}>
@@ -37,17 +37,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const btnVariants = {
-  primary:   "bg-brand-600 text-white shadow-brand/20 shadow-md hover:bg-brand-700 active:bg-brand-800",
-  secondary: "bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 ring-1 ring-neutral-300 dark:ring-neutral-600 hover:bg-neutral-50 dark:hover:bg-neutral-700 active:bg-neutral-100",
-  ghost:     "text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 active:bg-neutral-200",
-  danger:    "bg-danger-500 text-white hover:bg-danger-700",
-  success:   "bg-success-600 text-white hover:bg-success-700 active:bg-success-800",
+  primary:   "bg-signal text-on-signal shadow-[inset_0_1px_0_rgb(255_255_255/.35)] hover:shadow-glow hover:brightness-105",
+  secondary: "bg-ink/[0.03] text-ink ring-1 ring-inset ring-line-strong/70 hover:bg-ink/[0.07] hover:ring-line-strong",
+  ghost:     "text-muted hover:text-ink hover:bg-ink/[0.06]",
+  danger:    "bg-bad text-paper hover:bg-bad/90",
+  success:   "bg-ok text-paper hover:bg-ok/90",
 };
 
 const btnSizes = {
-  sm: "h-8 px-3 text-sm gap-1.5",
-  md: "h-9 px-4 text-sm gap-2",
-  lg: "h-11 px-6 text-base gap-2",
+  sm: "h-8 px-3 text-[13px] gap-1.5",
+  md: "h-11 sm:h-10 px-4 text-sm gap-2",
+  lg: "h-12 px-6 text-[15px] gap-2",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -56,7 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center font-medium rounded-xl transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed",
+        "inline-flex items-center justify-center whitespace-nowrap font-medium rounded transition-[background-color,box-shadow,filter,color,transform] duration-200 ease-out active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100",
         btnVariants[variant],
         btnSizes[size],
         className,
@@ -89,33 +89,35 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="flex flex-col gap-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+          <label htmlFor={inputId} className="text-sm font-medium text-ink">
             {label}
           </label>
         )}
         <div className="relative">
           {leftIcon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
               {leftIcon}
             </div>
           )}
           <input
             ref={ref}
             id={inputId}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error && inputId ? `${inputId}-error` : undefined}
             className={cn(
-              "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500",
+              "w-full h-11 sm:h-10 rounded border bg-surface text-sm text-ink placeholder:text-faint",
               "px-3 transition-all outline-none",
-              "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-              "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-              error && "border-danger-500 focus:border-danger-500 focus:ring-danger-500/20",
+              "border-line-strong hover:border-ink/60",
+              "focus:border-signal focus:ring-2 focus:ring-signal/25 focus-visible:outline-none",
+              error && "border-bad focus:border-bad focus:ring-bad/25",
               leftIcon && "pl-9",
               className,
             )}
             {...props}
           />
         </div>
-        {error && <p className="text-xs text-danger-500">{error}</p>}
-        {hint && !error && <p className="text-xs text-neutral-400 dark:text-neutral-500">{hint}</p>}
+        {error && <p id={inputId ? `${inputId}-error` : undefined} role="alert" className="text-xs text-bad">{error}</p>}
+        {hint && !error && <p className="text-xs text-muted">{hint}</p>}
       </div>
     );
   },
@@ -133,21 +135,23 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     const inputId = id ?? label?.toLowerCase().replace(/\s/g, "-");
     return (
       <div className="flex flex-col gap-1.5">
-        {label && <label htmlFor={inputId} className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</label>}
+        {label && <label htmlFor={inputId} className="text-sm font-medium text-ink">{label}</label>}
         <textarea
           ref={ref}
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && inputId ? `${inputId}-error` : undefined}
           className={cn(
-            "w-full rounded-xl border bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500",
+            "w-full rounded border bg-surface text-sm text-ink placeholder:text-faint",
             "p-3 transition-all outline-none resize-none",
-            "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-            "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-            error && "border-danger-500 focus:border-danger-500 focus:ring-danger-500/20",
+            "border-line-strong hover:border-ink/60",
+            "focus:border-signal focus:ring-2 focus:ring-signal/25 focus-visible:outline-none",
+            error && "border-bad focus:border-bad focus:ring-bad/25",
             className,
           )}
           {...props}
         />
-        {error && <p className="text-xs text-danger-500">{error}</p>}
+        {error && <p id={inputId ? `${inputId}-error` : undefined} role="alert" className="text-xs text-bad">{error}</p>}
       </div>
     );
   },
@@ -166,23 +170,28 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const inputId = id ?? label?.toLowerCase().replace(/\s/g, "-");
     return (
       <div className="flex flex-col gap-1.5">
-        {label && <label htmlFor={inputId} className="text-sm font-medium text-neutral-700">{label}</label>}
+        {label && <label htmlFor={inputId} className="text-sm font-medium text-ink">{label}</label>}
+        <div className="relative">
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
         <select
           ref={ref}
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error && inputId ? `${inputId}-error` : undefined}
           className={cn(
-            "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-neutral-100",
-            "px-3 transition-all outline-none appearance-none",
-            "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-            "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-            error && "border-danger-500",
+            "w-full h-11 sm:h-10 rounded border bg-surface text-sm text-ink",
+            "pl-3 pr-9 transition-all outline-none appearance-none",
+            "border-line-strong hover:border-ink/60",
+            "focus:border-signal focus:ring-2 focus:ring-signal/25 focus-visible:outline-none",
+            error && "border-bad",
             className,
           )}
           {...props}
         >
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        {error && <p className="text-xs text-danger-500">{error}</p>}
+        </div>
+        {error && <p id={inputId ? `${inputId}-error` : undefined} role="alert" className="text-xs text-bad">{error}</p>}
       </div>
     );
   },
@@ -197,8 +206,8 @@ export function Card({ children, className, hover = false }: {
 }) {
   return (
     <div className={cn(
-      "bg-white dark:bg-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-700 shadow-card",
-      hover && "hover:shadow-card-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer",
+      "bg-surface rounded-lg border border-line",
+      hover && "spotlight transition-colors duration-200 hover:border-line-strong/70 cursor-pointer",
       className,
     )}>
       {children}
@@ -208,7 +217,7 @@ export function Card({ children, className, hover = false }: {
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-lg bg-neutral-100 dark:bg-neutral-800", className)} />;
+  return <div className={cn("animate-pulse rounded bg-sunken", className)} />;
 }
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
@@ -221,12 +230,12 @@ export function Avatar({ name, size = "md", src }: { name: string; size?: "sm" |
       alt={name}
       width={size === "sm" ? 24 : size === "lg" ? 40 : 32}
       height={size === "sm" ? 24 : size === "lg" ? 40 : 32}
-      className={cn("rounded-full object-cover", sizes[size])}
+      className={cn("rounded object-cover ring-1 ring-line", sizes[size])}
       loading="lazy"
     />
   );
   return (
-    <div className={cn("rounded-full bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300 font-bold flex items-center justify-center flex-shrink-0", sizes[size])}>
+    <div className={cn("rounded bg-sunken text-ink ring-1 ring-line font-display font-semibold flex items-center justify-center flex-shrink-0", sizes[size])}>
       {initials}
     </div>
   );
@@ -240,15 +249,100 @@ export function EmptyState({ icon, title, description, action }: {
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center gap-4">
-      <div className="w-14 h-14 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-400">
+    <div role="status" className="flex flex-col items-center justify-center min-h-[200px] py-12 px-6 text-center gap-4 rounded border border-dashed border-line-strong bg-sunken bg-grid">
+      <div className="w-12 h-12 rounded bg-surface ring-1 ring-line flex items-center justify-center text-muted">
         {icon}
       </div>
       <div>
-        <p className="font-semibold text-neutral-700 dark:text-neutral-200">{title}</p>
-        {description && <p className="text-sm text-neutral-400 dark:text-neutral-500 mt-1 max-w-sm">{description}</p>}
+        <p className="font-display font-semibold text-ink">{title}</p>
+        {description && <p className="text-sm text-muted mt-1 max-w-sm">{description}</p>}
       </div>
       {action}
     </div>
+  );
+}
+
+// ─── Tag (palavra-chave, não interativa) ─────────────────────────────────────
+export function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center h-6 px-2 rounded border border-line font-mono text-[11px] text-muted max-w-full truncate", className)}>
+      {children}
+    </span>
+  );
+}
+
+// ─── AreaTag: área de projeto como rótulo técnico com marcador neutro ───────
+export function AreaTag({ area, className }: { area: string; className?: string }) {
+  const key = area.toLowerCase();
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 h-6 px-2 max-w-full min-w-0 rounded bg-sunken font-mono text-[11px] uppercase tracking-[0.04em] text-ink", className)}>
+      <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0 rounded-full bg-muted" />
+      <span className="truncate">{AREA_LABELS[key] ?? area}</span>
+    </span>
+  );
+}
+
+// ─── Chip (filtro alternável; ativo = invertido) ─────────────────────────────
+export const Chip = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }>(
+  ({ active, className, children, ...props }, ref) => (
+    <button
+      ref={ref}
+      type="button"
+      aria-pressed={active}
+      className={cn(
+        "inline-flex items-center gap-1.5 h-11 sm:h-8 px-3 rounded-full border font-mono text-xs whitespace-nowrap transition-colors duration-200",
+        active ? "bg-ink text-paper border-ink" : "bg-surface text-muted border-line hover:text-ink hover:border-line-strong",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </button>
+  ),
+);
+Chip.displayName = "Chip";
+
+// ─── PageHeader: rótulo mono + h1 + descrição + ações ────────────────────────
+export function PageHeader({ label, icon, title, description, actions, className }: {
+  label?: string;
+  icon?: React.ReactNode;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  actions?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={cn("flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-6 mb-8 border-b border-line", className)}>
+      <div className="min-w-0">
+        {label && (
+          <p className="label-mono text-muted flex items-center gap-2 mb-2">
+            {icon ?? <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-signal animate-pulse-dot" />}
+            {label}
+          </p>
+        )}
+        <h1 className="font-display font-semibold text-[30px] md:text-[44px] leading-[1.05] tracking-[-0.035em] text-sheen">{title}</h1>
+        {description && <p className="text-muted mt-2 max-w-2xl">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>}
+    </header>
+  );
+}
+
+// ─── DataList: pares rótulo mono + valor (fichas e painéis técnicos) ─────────
+export function DataList({ items, className, cols = 2 }: {
+  items: { label: string; value: React.ReactNode }[];
+  className?: string;
+  cols?: 2 | 3 | 4;
+}) {
+  const grid = { 2: "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4" }[cols];
+  return (
+    <dl className={cn("grid gap-px bg-line border border-line rounded overflow-hidden", grid, className)}>
+      {items.map(({ label, value }) => (
+        <div key={label} className="bg-surface px-3 py-2 min-w-0">
+          <dt className="label-mono text-muted">{label}</dt>
+          <dd className="text-sm text-ink mt-0.5 break-words">{value ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

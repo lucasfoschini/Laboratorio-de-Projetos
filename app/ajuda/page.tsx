@@ -3,30 +3,32 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { ChevronDown, HelpCircle, Search, SearchX, Star } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Search, SearchX } from "lucide-react";
+import { Button, Chip, EmptyState, Input, PageHeader } from "@/components/ui";
 import { FAQ, HELP_CATEGORIES, searchFaq, type FaqItem, type HelpCategoryId } from "@/lib/help/faq";
 
 // FEATURE-01: Central de Ajuda. Conteúdo em lib/help/faq.ts; cada pergunta tem âncora (/ajuda#id).
 
-function FaqEntry({ item, open, onToggle }: { item: FaqItem; open: boolean; onToggle: (open: boolean) => void }) {
+/** Pergunta como nó de uma rede: ao abrir, o fio lateral acende, o "+" vira "×" e a resposta desliza (CSS .faq-item em globals.css). */
+function FaqEntry({ item, index, open, onToggle }: { item: FaqItem; index: number; open: boolean; onToggle: (open: boolean) => void }) {
   return (
     <details
       id={item.id}
       open={open}
       onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}
-      className="group scroll-mt-24 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl open:shadow-card transition-shadow"
+      className="faq-item group scroll-mt-24 rounded-lg border border-line bg-ink/[0.02] transition-[background-color,border-color] duration-300 hover:border-line-strong/70 open:bg-surface open:border-line-strong/70"
     >
-      <summary className="flex items-center justify-between gap-3 cursor-pointer list-none px-4 py-3 text-sm font-semibold text-neutral-800 dark:text-neutral-100 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
-        {item.question}
-        <ChevronDown size={16} aria-hidden className="flex-shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
+      <summary className="flex items-center gap-4 cursor-pointer px-4 sm:px-5 min-h-14 py-3 text-[15px] font-medium text-ink rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal-text">
+        <span aria-hidden="true" className="font-mono text-[11px] text-faint tabular-nums transition-colors duration-300 group-open:text-signal-text">{String(index + 1).padStart(2, "0")}</span>
+        <span className="flex-1 min-w-0">{item.question}</span>
+        <span aria-hidden="true" className="faq-plus text-muted" />
       </summary>
-      <div className="px-4 pb-4 flex flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-300 leading-relaxed">
+      <div className="faq-answer pl-[3.25rem] pr-4 sm:pr-5 pb-5 flex flex-col gap-2 text-sm text-muted leading-relaxed max-w-[70ch]">
         {item.answer.map((p, i) => <p key={i}>{p}</p>)}
         {item.links && item.links.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
             {item.links.map((l) => (
-              <Link key={l.href} href={l.href as Route} className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-800 underline-offset-2 hover:underline">
+              <Link key={l.href} href={l.href as Route} className="inline-flex items-center min-h-11 sm:min-h-0 text-xs font-semibold text-ink underline decoration-signal decoration-2 underline-offset-4">
                 {l.label} →
               </Link>
             ))}
@@ -68,92 +70,82 @@ export default function AjudaPage() {
     setOpenIds((prev) => { const next = new Set(prev); if (open) next.add(id); else next.delete(id); return next; });
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
-      <header className="mb-6 sm:mb-8">
-        <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400 mb-2">
-          <HelpCircle size={20} aria-hidden />
-          <span className="text-xs font-bold uppercase tracking-wider">Central de Ajuda</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+      <PageHeader
+        label="Central de Ajuda"
+        title="Como podemos ajudar?"
+        description="Respostas sobre projetos, publicações, revisões e sua conta."
+      />
+
+      <div className="max-w-[72ch]">
+        <div className="mb-4">
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Busque por uma dúvida, por exemplo: excluir projeto"
+            aria-label="Buscar na Central de Ajuda"
+            leftIcon={<Search size={16} aria-hidden />}
+          />
         </div>
-        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-neutral-900 dark:text-neutral-100">Como podemos ajudar?</h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Respostas sobre projetos, publicações, revisões e sua conta.</p>
-      </header>
 
-      <div className="relative mb-4">
-        <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Busque por uma dúvida, por exemplo: excluir projeto"
-          aria-label="Buscar na Central de Ajuda"
-          className="w-full h-11 rounded-xl border border-neutral-300 dark:border-neutral-600 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100"
-        />
-      </div>
-
-      <div role="group" aria-label="Filtrar por categoria" className="flex flex-wrap gap-2 mb-6">
-        {[{ id: "all" as const, title: "Todas" }, ...HELP_CATEGORIES].map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={category === c.id}
-            onClick={() => setCategory(c.id)}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
-              category === c.id
-                ? "bg-brand-600 border-brand-600 text-white"
-                : "bg-white dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:border-brand-300",
-            )}
-          >
-            {c.title}
-          </button>
-        ))}
-      </div>
-
-      <p className="sr-only" aria-live="polite">{searching ? `${results.length} resultado(s)` : ""}</p>
-
-      {!searching && (
-        <section aria-labelledby="destaques" className="mb-8">
-          <h2 id="destaques" className="flex items-center gap-2 font-display font-bold text-neutral-800 dark:text-neutral-200 mb-3">
-            <Star size={15} aria-hidden className="text-warning-500" /> Perguntas frequentes
-          </h2>
-          <ul className="grid sm:grid-cols-2 gap-2">
-            {featured.map((f) => (
-              <li key={f.id}>
-                <a href={`#${f.id}`} className="block h-full px-4 py-3 rounded-xl border border-brand-100 dark:border-brand-900 bg-brand-50/60 dark:bg-brand-950/30 text-sm font-medium text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/60 transition-all">
-                  {f.question}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {results.length === 0 ? (
-        <div className="text-center py-12 px-4 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl">
-          <SearchX size={28} aria-hidden className="mx-auto text-neutral-300 mb-2" />
-          <p className="font-semibold text-neutral-700 dark:text-neutral-200">Nenhuma resposta encontrada</p>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">Tente outras palavras ou veja todas as categorias.</p>
-          <button type="button" onClick={() => { setQuery(""); setCategory("all"); }} className="mt-4 text-sm font-semibold text-brand-600 hover:text-brand-800">
-            Limpar busca
-          </button>
+        <div role="group" aria-label="Filtrar por categoria" className="flex flex-wrap gap-2 mb-6">
+          {[{ id: "all" as const, title: "Todas" }, ...HELP_CATEGORIES].map((c) => (
+            <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
+              {c.title}
+            </Chip>
+          ))}
         </div>
-      ) : (
-        HELP_CATEGORIES.map((cat) => {
-          const items = results.filter((f) => f.category === cat.id);
-          if (items.length === 0) return null;
-          return (
-            <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="mb-8">
-              <h2 id={`cat-${cat.id}`} className="font-display font-bold text-neutral-800 dark:text-neutral-200">{cat.title}</h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-3">{cat.description}</p>
-              <div className="flex flex-col gap-2">
-                {items.map((item) => (
-                  <FaqEntry key={item.id} item={item} open={openIds.has(item.id)} onToggle={(o) => toggle(item.id, o)} />
-                ))}
-              </div>
-            </section>
-          );
-        })
-      )}
+
+        <p className="sr-only" aria-live="polite">{searching ? `${results.length} resultado(s)` : ""}</p>
+
+        {!searching && (
+          <section aria-labelledby="destaques" className="mb-8">
+            <h2 id="destaques" className="label-mono text-muted mb-3">
+              Perguntas frequentes
+            </h2>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {featured.map((f, i) => (
+                <li key={f.id}>
+                  <a href={`#${f.id}`} className="group flex items-center gap-3 h-full min-h-11 px-4 py-3 rounded-lg border border-line bg-ink/[0.03] text-sm font-medium text-ink hover:border-line-strong hover:bg-ink/[0.06] transition-colors duration-200">
+                    <span aria-hidden className="label-mono text-faint">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="min-w-0">{f.question}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {results.length === 0 ? (
+          <EmptyState
+            icon={<SearchX size={22} aria-hidden />}
+            title="Nenhuma resposta encontrada"
+            description="Tente outras palavras ou veja todas as categorias."
+            action={
+              <Button variant="secondary" onClick={() => { setQuery(""); setCategory("all"); }}>
+                Limpar busca
+              </Button>
+            }
+          />
+        ) : (
+          HELP_CATEGORIES.map((cat) => {
+            const items = results.filter((f) => f.category === cat.id);
+            if (items.length === 0) return null;
+            return (
+              <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="mb-10 pt-6 border-t border-line">
+                <h2 id={`cat-${cat.id}`} className="font-display font-semibold text-xl tracking-[-0.02em] text-ink">{cat.title}</h2>
+                <p className="text-sm text-muted mb-3">{cat.description}</p>
+                <div className="flex flex-col gap-2">
+                  {items.map((item, i) => (
+                    <FaqEntry key={item.id} item={item} index={i} open={openIds.has(item.id)} onToggle={(o) => toggle(item.id, o)} />
+                  ))}
+                </div>
+              </section>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }

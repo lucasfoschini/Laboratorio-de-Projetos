@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseTags, joinTags } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/api/errors";
 import { useParams, useRouter } from "next/navigation";
@@ -8,11 +8,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui";
+import { Button, Input, Textarea, Chip, EmptyState, PageHeader } from "@/components/ui";
 import { projectSchema, type ProjectSchema } from "@/lib/schemas";
 import { useProject, useUpdateProject } from "@/lib/hooks/useQueries";
 import { useAuth } from "@/contexts/auth";
-import { AREA_LABELS, cn } from "@/lib/utils";
+import { AREA_LABELS } from "@/lib/utils";
 
 const AREA_KEYS = [
   "controle_sistemas", "sistemas_mecatronicos", "acionamentos_eletricos",
@@ -21,20 +21,16 @@ const AREA_KEYS = [
   "projeto_computador", "simulacao_computacional",
 ] as const;
 
-
-const Field = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
-  <div className="flex flex-col gap-1.5">
-    <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</label>
-    {children}
-    {error && <p className="text-xs text-danger-500">{error}</p>}
-  </div>
-);
-
-const inputCls = (err?: string) => cn(
-  "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm px-3 outline-none transition-all dark:text-neutral-100",
-  "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-  err && "border-danger-500",
-);
+function Section({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+  return (
+    <section className="relative pl-6 sm:pl-8">
+      <span aria-hidden="true" className="absolute left-0 top-2 bottom-[-1rem] w-px bg-line" />
+      <span aria-hidden="true" className="absolute -left-[3px] top-1.5 w-[7px] h-[7px] rounded-full bg-line-strong" />
+      <h2 className="label-mono text-muted mb-4"><span className="text-signal-text">{n}</span> · {title}</h2>
+      <div className="bg-surface border border-line rounded-lg p-5 sm:p-6">{children}</div>
+    </section>
+  );
+}
 
 export default function EditarProjetoPage() {
   const { id } = useParams<{ id: string }>();
@@ -43,16 +39,21 @@ export default function EditarProjetoPage() {
   const updateMutation = useUpdateProject();
   const [apiError, setApiError]           = useState("");
   const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const { data: project, isLoading: projectLoading } = useProject(id);
 
-  const { register, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
+  const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
     resolver: zodResolver(projectSchema),
   });
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) router.push("/auth/login");
   }, [isLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (apiError) errorRef.current?.focus();
+  }, [apiError]);
 
   useEffect(() => {
     if (!project) return;
@@ -127,135 +128,99 @@ export default function EditarProjetoPage() {
   };
 
   if (isLoading || projectLoading) return null;
-  if (!project) return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-neutral-400">Projeto não encontrado</div>;
+  if (!project) return (
+    <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-12">
+      <EmptyState icon={<Pencil size={24} />} title="Projeto não encontrado" />
+    </div>
+  );
   if (project.ownerId !== user?.id) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <p className="text-neutral-500 mb-4">Você não tem permissão para editar este projeto.</p>
-        <Link href={`/projetos/${id}`}><Button variant="secondary">Voltar ao projeto</Button></Link>
+      <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-12">
+        <EmptyState
+          icon={<Pencil size={24} />}
+          title="Você não tem permissão para editar este projeto."
+          action={<Link href={`/projetos/${id}`}><Button variant="secondary">Voltar ao projeto</Button></Link>}
+        />
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Link href={`/projetos/${id}`} className="inline-flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:text-brand-600 mb-6 transition-colors group">
-        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" /> Voltar ao projeto
+    <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-10 md:py-16">
+      <Link href={`/projetos/${id}`} className="inline-flex items-center gap-1.5 min-h-11 text-sm text-muted hover:text-ink mb-2 transition-colors">
+        <ArrowLeft size={14} /> Voltar ao projeto
       </Link>
 
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center">
-          <Pencil size={20} className="text-brand-600" />
-        </div>
-        <div>
-          <h1 className="font-display font-extrabold text-2xl text-neutral-900 dark:text-neutral-100">Editar Projeto</h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Atualize as informações do seu projeto</p>
-        </div>
-      </div>
+      <PageHeader label="Projetos" title="Editar Projeto" description="Atualize as informações do seu projeto" />
 
       {apiError && (
-        <div className="mb-4 p-3 rounded-xl bg-danger-50 border border-red-200 text-danger-700 text-sm">{apiError}</div>
+        <div ref={errorRef} tabIndex={-1} role="alert" className="mb-4 p-3 rounded bg-bad-soft border border-bad/30 text-bad text-sm outline-none">{apiError}</div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl shadow-card divide-y divide-neutral-100 dark:divide-neutral-700">
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8">
 
         {/* ── Básico ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Informações básicas</h2>
+        <Section n="01" title="Identificação">
           <div className="flex flex-col gap-4">
-            <Field label="Título do projeto *" error={errors.title?.message}>
-              <input placeholder="Ex: Dispositivo de Soldagem de Braço de Suspensão" className={inputCls(errors.title?.message)} {...register("title")} />
-            </Field>
-            <Field label="Descrição *" error={errors.description?.message}>
-              <textarea rows={4} placeholder="Descreva o objetivo, metodologia e impacto esperado..." className={cn("rounded-xl border border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100", errors.description?.message && "border-danger-500")} {...register("description")} />
-            </Field>
-            <Field label="Áreas temáticas *" error={selectedAreas.length === 0 ? "Selecione pelo menos uma área" : undefined}>
+            <Input label="Título do projeto *" placeholder="Ex: Dispositivo de Soldagem de Braço de Suspensão" error={errors.title?.message} {...register("title")} />
+            <Textarea label="Descrição *" rows={4} placeholder="Descreva o objetivo, metodologia e impacto esperado..." error={errors.description?.message} {...register("description")} />
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-sm font-medium text-ink mb-1.5">Áreas temáticas *</legend>
               <input type="hidden" {...register("area")} />
-              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-2">
                 {AREA_KEYS.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => toggleArea(a)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-                      selectedAreas.includes(a)
-                        ? "bg-brand-600 text-white border-brand-600 shadow-sm"
-                        : "bg-white dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-600 hover:border-brand-300 hover:text-brand-600"
-                    )}
-                  >
+                  <Chip key={a} active={selectedAreas.includes(a)} onClick={() => toggleArea(a)}>
                     {AREA_LABELS[a]}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {selectedAreas.length > 0 && (
-                <p className="text-xs text-brand-600 mt-1">{selectedAreas.length} área{selectedAreas.length !== 1 ? "s" : ""} selecionada{selectedAreas.length !== 1 ? "s" : ""}</p>
+                <p className="text-xs text-muted mt-1">{selectedAreas.length} área{selectedAreas.length !== 1 ? "s" : ""} selecionada{selectedAreas.length !== 1 ? "s" : ""}</p>
               )}
-            </Field>
-            <Field label="Tags (separadas por ponto)">
-              <input placeholder="Ex: soldagem. mecatrônica. automação" className={inputCls()} {...register("tags")} />
-            </Field>
+              {selectedAreas.length === 0 && <p role="alert" className="text-xs text-bad">Selecione pelo menos uma área</p>}
+            </fieldset>
+            <Input label="Tags (separadas por ponto)" placeholder="Ex: soldagem. mecatrônica. automação" {...register("tags")} />
           </div>
-        </div>
+        </Section>
 
         {/* ── Vagas ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Vagas</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Vagas disponíveis *" error={errors.vacancies?.message}>
-              <input type="number" min={project.enrolled ?? 1} max={100} className={inputCls(errors.vacancies?.message)} {...register("vacancies")} />
+        <Section n="02" title="Vagas e prazos">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <Input label="Vagas disponíveis *" type="number" min={project.enrolled ?? 1} max={100} error={errors.vacancies?.message} {...register("vacancies")} />
               {project.enrolled > 0 && (
-                <p className="text-xs text-neutral-500 mt-1">
-                  Mínimo de <span className="font-semibold text-brand-600">{project.enrolled}</span> vaga{project.enrolled !== 1 ? "s" : ""} (membros atuais)
+                <p className="text-xs text-muted mt-1">
+                  Mínimo de <span className="font-semibold text-ink">{project.enrolled}</span> vaga{project.enrolled !== 1 ? "s" : ""} (membros atuais)
                 </p>
               )}
-            </Field>
-            <div />
+            </div>
+            <Input label="Data de início" type="date" {...register("startDate")} />
+            <Input label="Prazo de inscrição" type="date" {...register("applicationDeadline")} />
           </div>
-          <div className="grid md:grid-cols-2 gap-4 mt-4">
-            <Field label="Data de início">
-              <input type="date" className={inputCls()} {...register("startDate")} />
-            </Field>
-            <Field label="Prazo de inscrição">
-              <input type="date" className={inputCls()} {...register("applicationDeadline")} />
-            </Field>
-          </div>
-        </div>
+        </Section>
 
         {/* ── Detalhes técnicos ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Detalhes técnicos</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Duração estimada" error={errors.tempo?.message}>
-              <input placeholder="Ex: 6 meses, 1 ano" className={inputCls(errors.tempo?.message)} {...register("tempo")} />
-            </Field>
-            <Field label="Custo previsto (R$)">
-              <input type="number" min={0} placeholder="0" className={inputCls()} {...register("custo")} />
-            </Field>
+        <Section n="03" title="Detalhes técnicos">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="Duração estimada" placeholder="Ex: 6 meses, 1 ano" error={errors.tempo?.message} {...register("tempo")} />
+            <Input label="Custo previsto (R$)" type="number" min={0} placeholder="0" {...register("custo")} />
           </div>
           <div className="mt-4">
-            <Field label="Escopo detalhado">
-              <textarea rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas..." className="rounded-xl border border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all w-full bg-white dark:bg-neutral-800 dark:text-neutral-100" {...register("escopo")} />
-            </Field>
+            <Textarea label="Escopo detalhado" rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas..." {...register("escopo")} />
           </div>
-        </div>
+        </Section>
 
         {/* ── Contato ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Informações de contato</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="E-mail de contato público" error={errors.contactEmail?.message}>
-              <input type="email" placeholder="contato@projeto.com" className={inputCls(errors.contactEmail?.message)} {...register("contactEmail")} />
-            </Field>
-            <Field label="Informações adicionais">
-              <input placeholder="Ex: LinkedIn, WhatsApp do grupo, Discord..." className={inputCls()} {...register("contactInfo")} />
-            </Field>
+        <Section n="04" title="Contato">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="E-mail de contato público" type="email" placeholder="contato@projeto.com" error={errors.contactEmail?.message} {...register("contactEmail")} />
+            <Input label="Informações adicionais" placeholder="Ex: LinkedIn, WhatsApp do grupo, Discord..." {...register("contactInfo")} />
           </div>
-        </div>
+        </Section>
 
         {/* ── Actions ── */}
-        <div className="px-6 py-4 flex justify-end gap-3 bg-neutral-50 dark:bg-neutral-900/50 rounded-b-2xl">
-          <Link href={`/projetos/${id}`}>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          <Link href={`/projetos/${id}`} className="contents">
             <Button type="button" variant="secondary" size="lg">Cancelar</Button>
           </Link>
           <Button type="submit" size="lg" loading={isSubmitting}>

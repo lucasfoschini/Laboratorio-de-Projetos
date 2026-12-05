@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/lib/api/errors";
 import NextImage from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save, User, Mail, Building2, GraduationCap, Loader2 } from "lucide-react";
+import { ArrowLeft, Save, User, Mail, Building2, GraduationCap } from "lucide-react";
 import Link from "next/link";
-import { Button, Input } from "@/components/ui";
+import { Badge, Button, Card, DataList, Input, PageHeader, Skeleton, Textarea } from "@/components/ui";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { useAuth } from "@/contexts/auth";
 import { usersApi } from "@/lib/api/axios";
@@ -43,9 +43,12 @@ export default function PerfilPage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-brand-600" />
-      </div>
+      <main aria-busy="true" className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <span className="sr-only">Carregando…</span>
+        <Skeleton className="h-10 w-72 mb-8" />
+        <Skeleton className="h-32 w-full mb-6" />
+        <Skeleton className="h-96 w-full" />
+      </main>
     );
   }
 
@@ -106,104 +109,115 @@ export default function PerfilPage() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-neutral-50 to-white dark:from-neutral-950 dark:to-neutral-900">
-      <div className="max-w-2xl mx-auto px-4 py-10">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <Link href="/dashboard" className="p-2 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all">
-            <ArrowLeft size={18} />
-          </Link>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">Configurações do Perfil</h1>
+    <main className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      <Link
+        href="/dashboard"
+        className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-0 mb-4 text-sm text-muted hover:text-ink transition-colors"
+      >
+        <ArrowLeft size={14} aria-hidden="true" /> Voltar ao painel
+      </Link>
+
+      <PageHeader label="CONTA" title="Configurações do Perfil" />
+
+      {/* Ficha: avatar + papel + dados */}
+      <Card className="flex flex-col sm:flex-row gap-5 p-5 mb-8">
+        {avatarUrl ? (
+          <NextImage src={avatarUrl} alt={user.name} width={96} height={96} className="w-24 h-24 rounded-2xl object-cover ring-1 ring-line shrink-0" loading="lazy" />
+        ) : (
+          <div aria-hidden="true" className="w-24 h-24 rounded-2xl bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
+            <span className="font-display font-bold text-3xl text-ink">{initials}</span>
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-3 flex-wrap mb-3">
+            <p className="font-display font-semibold text-2xl tracking-[-0.03em] text-ink break-words">{user.name}</p>
+            <Badge variant={user.role === "professor" ? "brand" : "neutral"}>{roleLabelMap[user.role] ?? user.role}</Badge>
+          </div>
+          <DataList
+            cols={3}
+            items={[
+              { label: "Membro desde", value: new Date(user.createdAt).toLocaleDateString("pt-BR") },
+              { label: "Instituição", value: user.institution || null },
+              { label: "Departamento", value: user.department || null },
+            ]}
+          />
+        </div>
+      </Card>
+
+      {/* Formulário */}
+      <Card className="p-5 sm:p-6 space-y-5">
+        <h2 className="font-display font-semibold text-base tracking-[-0.01em] text-ink pb-3 border-b border-line">Informações Pessoais</h2>
+
+        <Input
+          label="Nome completo"
+          leftIcon={<User size={16} />}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+
+        <Input
+          label="E-mail"
+          leftIcon={<Mail size={16} />}
+          value={email}
+          disabled
+          hint="O e-mail não pode ser alterado. Ele aparece no seu perfil público, visível a qualquer visitante, para contato."
+        />
+
+        <Input
+          label="Instituição"
+          leftIcon={<Building2 size={16} />}
+          value={institution}
+          onChange={(e) => setInstitution(e.target.value)}
+          placeholder="Ex: Universidade Federal..."
+        />
+
+        <Input
+          label="Departamento"
+          leftIcon={<GraduationCap size={16} />}
+          value={department}
+          onChange={(e) => setDepartment(e.target.value)}
+          placeholder="Ex: Ciência da Computação"
+        />
+
+        <ImageUpload
+          label="Foto de perfil"
+          value={avatarUrl}
+          onChange={setAvatarUrl}
+          shape="square"
+          previewSize={72}
+          hint="Faça upload ou cole uma URL de imagem."
+        />
+
+        <div className="flex flex-col gap-1.5">
+          <Textarea
+            label="Bio"
+            id="perfil-bio"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            rows={3}
+            maxLength={bioMax}
+            placeholder="Conte um pouco sobre você..."
+          />
+          <span className={`font-mono text-xs text-right ${bio.length > bioMax * 0.9 ? "text-bad" : "text-muted"}`}>
+            {bio.length}/{bioMax}
+          </span>
         </div>
 
-        {/* Avatar + Role */}
-        <div className="flex items-center gap-4 mb-8 p-5 bg-white dark:bg-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-700 shadow-sm">
-          {avatarUrl ? (
-            <NextImage src={avatarUrl} alt={user.name} width={64} height={64} className="rounded-full object-cover shrink-0" loading="lazy" />
-          ) : (
-            <div className="w-16 h-16 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center shrink-0">
-              <span className="text-xl font-bold text-brand-700 dark:text-brand-300">{initials}</span>
-            </div>
-          )}
-          <div>
-            <p className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">{user.name}</p>
-            <p className="text-sm text-neutral-500 dark:text-neutral-400">{roleLabelMap[user.role] ?? user.role}</p>
-            <p className="text-xs text-neutral-400 mt-0.5">Membro desde {new Date(user.createdAt).toLocaleDateString("pt-BR")}</p>
+        {msg && (
+          <div
+            role={msg.type === "error" ? "alert" : "status"}
+            className={`text-sm font-medium px-4 py-2.5 rounded-lg border ${msg.type === "success" ? "bg-ok-soft text-ok border-ok/30" : "bg-bad-soft text-bad border-bad/30"}`}
+          >
+            {msg.text}
           </div>
+        )}
+
+        <div className="flex justify-end pt-4 border-t border-line">
+          <Button onClick={handleSave} loading={saving} className="gap-2">
+            <Save size={15} /> Salvar Alterações
+          </Button>
         </div>
-
-        {/* Form */}
-        <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-neutral-200 dark:border-neutral-700 shadow-sm p-6 space-y-5">
-          <h2 className="text-base font-semibold text-neutral-800 dark:text-neutral-200 mb-1">Informações Pessoais</h2>
-
-          <Input
-            label="Nome completo"
-            leftIcon={<User size={16} className="text-neutral-400" />}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-
-          <Input
-            label="E-mail"
-            leftIcon={<Mail size={16} className="text-neutral-400" />}
-            value={email}
-            disabled
-            hint="O e-mail não pode ser alterado. Ele aparece no seu perfil público, visível a qualquer visitante, para contato."
-          />
-
-          <Input
-            label="Instituição"
-            leftIcon={<Building2 size={16} className="text-neutral-400" />}
-            value={institution}
-            onChange={(e) => setInstitution(e.target.value)}
-            placeholder="Ex: Universidade Federal..."
-          />
-
-          <Input
-            label="Departamento"
-            leftIcon={<GraduationCap size={16} className="text-neutral-400" />}
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            placeholder="Ex: Ciência da Computação"
-          />
-
-          <ImageUpload
-            label="Foto de perfil"
-            value={avatarUrl}
-            onChange={setAvatarUrl}
-            shape="circle"
-            previewSize={72}
-            hint="Faça upload ou cole uma URL de imagem."
-          />
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Bio</label>
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              rows={3}
-              maxLength={bioMax}
-              placeholder="Conte um pouco sobre você..."
-              className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-600 bg-neutral-50 dark:bg-neutral-700 text-sm text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/20 transition-all resize-none"
-            />
-            <span className={`text-xs text-right ${bio.length > bioMax * 0.9 ? "text-danger-600" : "text-neutral-400"}`}>
-              {bio.length}/{bioMax}
-            </span>
-          </div>
-
-          {msg && (
-            <div className={`text-sm font-medium px-4 py-2.5 rounded-xl ${msg.type === "success" ? "bg-success-50 text-success-700" : "bg-danger-50 text-danger-700"}`}>
-              {msg.text}
-            </div>
-          )}
-
-          <div className="flex justify-end pt-2">
-            <Button onClick={handleSave} loading={saving} className="gap-2">
-              <Save size={15} /> Salvar Alterações
-            </Button>
-          </div>
-        </div>
-      </div>
+      </Card>
     </main>
   );
 }

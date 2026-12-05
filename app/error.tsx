@@ -1,5 +1,7 @@
 "use client";
 import { useEffect } from "react";
+import { TriangleAlert } from "lucide-react";
+import { Button, EmptyState } from "@/components/ui";
 
 export default function Error({
   error,
@@ -13,19 +15,13 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center px-4">
-      <p className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-100">
-        Algo deu errado
-      </p>
-      <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-sm">
-        {error.message || "Ocorreu um erro inesperado. Tente novamente."}
-      </p>
-      <button
-        onClick={reset}
-        className="px-5 py-2 rounded-xl bg-brand-500 text-white text-sm font-semibold hover:bg-brand-600 transition-colors"
-      >
-        Tentar novamente
-      </button>
+    <div className="max-w-xl mx-auto px-4 py-20 animate-fade-up" role="alert">
+      <EmptyState
+        icon={<TriangleAlert size={22} aria-hidden />}
+        title="Algo deu errado"
+        description={error.message || "Ocorreu um erro inesperado. Tente novamente."}
+        action={<Button onClick={reset}>Tentar novamente</Button>}
+      />
     </div>
   );
 }

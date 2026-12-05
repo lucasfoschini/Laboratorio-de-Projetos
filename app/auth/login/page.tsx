@@ -2,21 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, FlaskConical, Mail, Lock, AlertCircle } from "lucide-react";
-import { toast } from "sonner";
+import { Mail, AlertCircle } from "lucide-react";
 import { Input, Button } from "@/components/ui";
+import { AuthShell, PasswordField, rise } from "@/components/auth/AuthShell";
 import { loginSchema, type LoginSchema } from "@/lib/schemas";
 import { useAuth } from "@/contexts/auth";
-import { cn } from "@/lib/utils";
 
 export default function LoginPage() {
-  const [showPwd, setShowPwd] = useState(false);
   const [apiError, setApiError] = useState("");
   const { login } = useAuth();
-  const router = useRouter();
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginSchema>({
     resolver: zodResolver(loginSchema),
@@ -46,96 +42,56 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex">
-      {/* Painel esquerdo */}
-      <div className="hidden lg:flex flex-col justify-center w-1/2 bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-12">
-        <div className="flex items-center gap-2.5 mb-12">
-          <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-            <FlaskConical size={18} className="text-white" />
-          </div>
-          <span className="font-display font-bold text-white text-lg">LEXA</span>
-        </div>
-
-        <div>
-          <h2 className="text-white text-3xl font-display font-extrabold leading-tight mb-4">
-            Faça parte da comunidade acadêmica
-          </h2>
-          <p className="text-white/70 text-base leading-relaxed">
-            Conecte-se com projetos reais, colabore com professores e crie impacto na sociedade através da extensão universitária.
-          </p>
-        </div>
-      </div>
-
-      {/* Painel direito — formulário */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12 bg-neutral-50 dark:bg-neutral-900">
-        <div className="w-full max-w-sm">
-          <div className="mb-8">
-            <h1 className="font-display font-extrabold text-2xl text-neutral-900 dark:text-neutral-100 mb-1">Bem-vindo de volta</h1>
-            <p className="text-neutral-500 dark:text-neutral-400 text-sm">Entre na sua conta para continuar</p>
+    <AuthShell>
+          <div className="mb-8 rise" style={rise(0)}>
+            <h1 className="font-display font-semibold tracking-[-0.03em] text-2xl text-ink mb-1">Bem-vindo de volta</h1>
+            <p className="text-muted text-sm">Entre na sua conta para continuar</p>
           </div>
 
           {apiError && (
-            <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-danger-50 border border-red-200 text-danger-700 text-sm">
-              <AlertCircle size={15} className="flex-shrink-0" />
+            <div role="alert" className="flex items-start gap-2 p-3 mb-4 rounded bg-bad-soft text-bad text-sm">
+              <AlertCircle size={16} aria-hidden className="flex-shrink-0 mt-0.5" />
               {apiError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 rise" style={rise(80)}>
             <Input
               label="E-mail institucional"
               type="email"
+              autoComplete="email"
               placeholder="voce@universidade.edu.br"
               leftIcon={<Mail size={15} />}
               error={errors.email?.message}
               {...register("email")}
             />
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Senha</label>
-              <div className="relative">
-                <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <input
-                  type={showPwd ? "text" : "password"}
-                  placeholder="••••••••"
-                  className={cn(
-                    "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm px-3 pl-9 pr-10 outline-none transition-all dark:text-neutral-100",
-                    "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-                    "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-                    errors.password && "border-danger-500",
-                  )}
-                  {...register("password")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd(!showPwd)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
-                >
-                  {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-              {errors.password && <p className="text-xs text-danger-500">{errors.password.message}</p>}
-            </div>
+            <PasswordField
+              label="Senha"
+              id="senha"
+              autoComplete="current-password"
+              placeholder="••••••••"
+              error={errors.password?.message}
+              reg={register("password")}
+            />
 
             <div className="flex justify-end">
-              <Link href="/auth/esqueci-senha" className="text-sm text-brand-600 font-medium hover:text-brand-800 transition-colors">
+              <Link href="/auth/esqueci-senha" className="text-sm font-medium text-ink underline decoration-signal decoration-2 underline-offset-4 py-2">
                 Esqueceu a senha?
               </Link>
             </div>
 
-            <Button type="submit" size="lg" loading={isSubmitting} className="mt-1">
+            <Button type="submit" size="lg" loading={isSubmitting}>
               {isSubmitting ? "Entrando..." : "Entrar"}
             </Button>
           </form>
 
-          <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 mt-6">
+          <p className="text-center text-sm text-muted mt-6 rise" style={rise(160)}>
             Não tem conta?{" "}
-            <Link href="/auth/register" className="text-brand-600 font-semibold hover:text-brand-800">
+            <Link href="/auth/register" className="font-semibold text-ink underline decoration-signal decoration-2 underline-offset-4">
               Cadastre-se
             </Link>
           </p>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

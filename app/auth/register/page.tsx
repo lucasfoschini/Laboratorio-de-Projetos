@@ -2,21 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, FlaskConical, Mail, Lock, User, Building, AlertCircle, BookOpen, Check, X } from "lucide-react";
+import { Mail, User, Building, AlertCircle, BookOpen, Check, X, GraduationCap, Presentation } from "lucide-react";
 import { Input, Button } from "@/components/ui";
+import { AuthShell, PasswordField, rise } from "@/components/auth/AuthShell";
 import { registerSchema, type RegisterSchema, PASSWORD_RULES } from "@/lib/schemas";
 import { useAuth } from "@/contexts/auth";
 import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
-  const [showPwd, setShowPwd] = useState(false);
   const [apiError, setApiError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const { register: registerUser } = useAuth();
-  const router = useRouter();
 
   const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<RegisterSchema>({
     resolver: zodResolver(registerSchema),
@@ -63,71 +61,62 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex">
-      {/* Painel esquerdo */}
-      <div className="hidden lg:flex flex-col justify-center w-1/2 bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-12">
-        <div className="flex items-center gap-2.5 mb-12">
-          <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
-            <FlaskConical size={18} className="text-white" />
-          </div>
-          <span className="font-display font-bold text-white text-lg">LEXA</span>
-        </div>
-
-        <div>
-          <h2 className="text-white text-3xl font-display font-extrabold leading-tight mb-4">
-            Faça parte da comunidade acadêmica
-          </h2>
-          <p className="text-white/70 text-base leading-relaxed">
-            Conecte-se com projetos reais, colabore com professores e crie impacto na sociedade através da extensão universitária.
-          </p>
-        </div>
-      </div>
-
-      {/* Painel direito */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12 bg-neutral-50 dark:bg-neutral-900 overflow-y-auto">
-        <div className="w-full max-w-sm">
-          <div className="mb-8">
-            <h1 className="font-display font-extrabold text-2xl text-neutral-900 dark:text-neutral-100 mb-1">Criar conta</h1>
-            <p className="text-neutral-500 dark:text-neutral-400 text-sm">Preencha os dados para começar</p>
+    <AuthShell>
+          <div className="mb-8 rise" style={rise(0)}>
+            <h1 className="font-display font-semibold tracking-[-0.03em] text-2xl text-ink mb-1">Criar conta</h1>
+            <p className="text-muted text-sm">Preencha os dados para começar</p>
           </div>
 
           {/* Seletor de perfil */}
-          <div className="grid grid-cols-2 gap-2 mb-6 p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl">
-            {[
-              { value: "student", label: "Sou Aluno" },
-              { value: "professor", label: "Sou Professor" },
-            ].map(({ value, label }) => (
-              <label
-                key={value}
-                className={cn(
-                  "flex items-center justify-center py-2 rounded-lg text-sm font-semibold cursor-pointer transition-all",
-                  role === value
-                    ? "bg-white dark:bg-neutral-700 text-brand-700 dark:text-brand-400 shadow-card"
-                    : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200",
-                )}
-              >
-                <input
-                  type="radio"
-                  value={value}
-                  className="sr-only"
-                  {...register("role")}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          <fieldset className="mb-6 rise" style={rise(60)}>
+            <legend className="label-mono text-muted mb-2">Como você vai usar o LEXA?</legend>
+            {/* Dois "nós" de perfil: o escolhido acende (borda fósforo, ícone e marcador vivos). */}
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { value: "student", label: "Sou Aluno", desc: "Participe de projetos e acompanhe o que sai deles.", Icon: GraduationCap },
+                { value: "professor", label: "Sou Professor", desc: "Crie e coordene projetos e revise publicações.", Icon: Presentation },
+              ].map(({ value, label, desc, Icon }) => {
+                const on = role === value;
+                return (
+                  <label
+                    key={value}
+                    className={cn(
+                      "group relative flex flex-col gap-3 p-4 rounded-lg border cursor-pointer select-none transition-[border-color,background-color,box-shadow,transform] duration-300 ease-out",
+                      "focus-within:ring-2 focus-within:ring-signal-text focus-within:ring-offset-2 focus-within:ring-offset-paper active:scale-[0.98]",
+                      on ? "border-signal bg-signal/[0.06] shadow-[0_0_0_1px_rgb(var(--glow)/0.35),0_10px_30px_-12px_rgb(var(--glow)/0.45)]" : "border-line bg-ink/[0.02] hover:border-line-strong/70 hover:bg-ink/[0.04]",
+                    )}
+                  >
+                    <input type="radio" value={value} className="sr-only" {...register("role")} />
+                    <span className="flex items-center justify-between">
+                      <span className={cn("grid place-items-center w-9 h-9 rounded-full border transition-colors duration-300", on ? "border-signal bg-signal text-on-signal" : "border-line text-muted group-hover:text-ink")}>
+                        <Icon size={17} aria-hidden="true" />
+                      </span>
+                      <span aria-hidden="true" className={cn("grid place-items-center w-4 h-4 rounded-full border transition-colors duration-300", on ? "border-signal" : "border-line-strong/70")}>
+                        <span className={cn("w-2 h-2 rounded-full bg-signal transition-transform duration-300 ease-out", on ? "scale-100 animate-pulse-dot" : "scale-0")} />
+                      </span>
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold text-ink">{label}</span>
+                      <span className="block mt-0.5 text-xs leading-snug text-muted">{desc}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           {apiError && (
-            <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-danger-50 border border-red-200 text-danger-700 text-sm">
-              <AlertCircle size={15} className="flex-shrink-0" />
+            <div role="alert" className="flex items-start gap-2 p-3 mb-4 rounded bg-bad-soft text-bad text-sm">
+              <AlertCircle size={16} aria-hidden className="flex-shrink-0 mt-0.5" />
               {apiError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 rise" style={rise(120)}>
             <Input
               label="Nome completo"
               type="text"
+              autoComplete="name"
               placeholder="Seu nome"
               leftIcon={<User size={15} />}
               error={errors.name?.message || fieldErrors.name?.[0]}
@@ -137,6 +126,7 @@ export default function RegisterPage() {
             <Input
               label="E-mail institucional"
               type="email"
+              autoComplete="email"
               placeholder="voce@universidade.edu.br"
               leftIcon={<Mail size={15} />}
               hint="Seu e-mail aparece no seu perfil público, visível a qualquer visitante, para contato."
@@ -147,6 +137,7 @@ export default function RegisterPage() {
             <Input
               label="Instituição"
               type="text"
+              autoComplete="organization"
               placeholder="Ex: UNICAMP, USP, UFMG..."
               leftIcon={<Building size={15} />}
               error={errors.institution?.message}
@@ -163,38 +154,24 @@ export default function RegisterPage() {
             />
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Senha</label>
-              <div className="relative">
-                <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <input
-                  type={showPwd ? "text" : "password"}
-                  placeholder="Mín. 8 caracteres"
-                  className={cn(
-                    "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm px-3 pl-9 pr-10 outline-none transition-all dark:text-neutral-100",
-                    "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-                    "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-                    errors.password && "border-danger-500",
-                  )}
-                  {...register("password")}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd(!showPwd)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
-                >
-                  {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-              {errors.password && <p className="text-xs text-danger-500">{errors.password.message}</p>}
-              {fieldErrors.password && fieldErrors.password.map((e, i) => <p key={i} className="text-xs text-danger-500">{e}</p>)}
+              <PasswordField
+                label="Senha"
+                id="senha"
+                autoComplete="new-password"
+                placeholder="Mín. 8 caracteres"
+                error={errors.password?.message}
+                reg={register("password")}
+              />
+              {fieldErrors.password && fieldErrors.password.map((e, i) => <p key={i} className="text-xs text-bad">{e}</p>)}
               {/* Real-time password rules feedback */}
               {pwd.length > 0 && (
-                <ul className="mt-1 space-y-0.5">
+                <ul className="mt-1 space-y-1">
                   {PASSWORD_RULES.map((rule) => {
                     const ok = rule.test(pwd);
                     return (
-                      <li key={rule.label} className={cn("flex items-center gap-1.5 text-xs transition-colors", ok ? "text-success-600" : "text-neutral-400")}>
-                        {ok ? <Check size={12} /> : <X size={12} />}
+                      <li key={rule.label} className={cn("flex items-center gap-1.5 text-xs", ok ? "text-ok" : "text-muted")}>
+                        {ok ? <Check size={12} aria-hidden /> : <X size={12} aria-hidden />}
+                        <span className="sr-only">{ok ? "Cumprida: " : "Pendente: "}</span>
                         {rule.label}
                       </li>
                     );
@@ -203,35 +180,26 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Confirmar senha</label>
-              <input
-                type="password"
-                placeholder="Repita a senha"
-                className={cn(
-                  "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm px-3 outline-none transition-all dark:text-neutral-100",
-                  "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500",
-                  "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-                  errors.confirmPassword && "border-danger-500",
-                )}
-                {...register("confirmPassword")}
-              />
-              {errors.confirmPassword && <p className="text-xs text-danger-500">{errors.confirmPassword.message}</p>}
-            </div>
+            <PasswordField
+              label="Confirmar senha"
+              id="confirmar-senha"
+              autoComplete="new-password"
+              placeholder="Repita a senha"
+              error={errors.confirmPassword?.message}
+              reg={register("confirmPassword")}
+            />
 
-            <Button type="submit" size="lg" loading={isSubmitting} className="mt-1">
+            <Button type="submit" size="lg" loading={isSubmitting}>
               {isSubmitting ? "Criando conta..." : "Criar conta"}
             </Button>
           </form>
 
-          <p className="text-center text-sm text-neutral-500 dark:text-neutral-400 mt-6">
+          <p className="text-center text-sm text-muted mt-6 rise" style={rise(180)}>
             Já tem conta?{" "}
-            <Link href="/auth/login" className="text-brand-600 font-semibold hover:text-brand-800">
+            <Link href="/auth/login" className="font-semibold text-ink underline decoration-signal decoration-2 underline-offset-4">
               Entrar
             </Link>
           </p>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
