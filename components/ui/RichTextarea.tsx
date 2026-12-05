@@ -83,10 +83,8 @@ export function RichTextarea({
       {/* ── Toolbar ── */}
       <div
         className={cn(
-          "flex items-center gap-0.5 px-2 py-1 rounded-t-xl border border-b-0 transition-colors",
-          focused
-            ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/30"
-            : "border-neutral-300 dark:border-neutral-600 bg-neutral-50 dark:bg-neutral-700/40"
+          "flex items-center gap-0.5 px-2 py-1 rounded-t border border-b-0 bg-ink/[0.03] transition-colors duration-200",
+          focused ? "border-signal" : "border-line-strong"
         )}
       >
         {TOOLS.map(({ icon: Icon, label, before, after }) => (
@@ -94,16 +92,17 @@ export function RichTextarea({
             key={label}
             type="button"
             title={label}
+            aria-label={label}
             onMouseDown={(e) => {
               e.preventDefault(); // mantém o foco no textarea
               if (ref.current) applyFormat(ref.current, before, after, onChange);
             }}
-            className="p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-600 transition-all"
+            className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-ink/[0.08] transition-colors duration-200"
           >
-            <Icon size={13} />
+            <Icon size={14} />
           </button>
         ))}
-        <span className="ml-auto text-[10px] text-neutral-300 dark:text-neutral-600 pr-1 hidden sm:block select-none">
+        <span className="ml-auto font-mono text-[10px] text-muted pr-1 hidden sm:block select-none">
           **negrito** *itálico*
         </span>
       </div>
@@ -121,10 +120,10 @@ export function RichTextarea({
         onBlur={() => setFocused(false)}
         style={{ overflowY: "hidden" }}
         className={cn(
-          "w-full rounded-b-xl border border-t-0 p-3 text-sm resize-y outline-none transition-colors bg-white dark:bg-neutral-800 dark:text-neutral-100",
+          "w-full rounded-b border border-t-0 p-3 text-sm text-ink placeholder:text-faint resize-y outline-none transition-colors bg-surface",
           focused
-            ? "border-brand-500 ring-2 ring-brand-500/20"
-            : "border-neutral-300 dark:border-neutral-600",
+            ? "border-signal ring-2 ring-signal/25"
+            : "border-line-strong hover:border-ink/60",
           textareaClassName
         )}
       />

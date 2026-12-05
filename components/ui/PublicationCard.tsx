@@ -1,27 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, FileText, Presentation, BookOpen, GraduationCap, Trash2, Pencil } from "lucide-react";
-import { Badge, Avatar } from "@/components/ui";
-import { TYPE_LABELS } from "@/lib/utils";
+import { ArrowRight, FileText, Presentation, BookOpen, GraduationCap, Trash2, Pencil, Clock } from "lucide-react";
+import { Badge, Avatar, Button, Tag } from "@/components/ui";
+import { Modal } from "@/components/ui/Modal";
+import { cn, TYPE_LABELS } from "@/lib/utils";
 import { publicationsApi } from "@/lib/api/axios";
 import { adaptPublication } from "@/lib/adapters";
 import type { Publication } from "@/types";
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
-  article:      <FileText size={16} />,
-  report:       <BookOpen size={16} />,
-  presentation: <Presentation size={16} />,
-  thesis:       <GraduationCap size={16} />,
-};
-
-const TYPE_COLOR: Record<string, "brand" | "success" | "warning" | "neutral"> = {
-  article:      "brand",
-  report:       "success",
-  presentation: "warning",
-  thesis:       "neutral",
+  article:      <FileText size={14} />,
+  report:       <BookOpen size={14} />,
+  presentation: <Presentation size={14} />,
+  thesis:       <GraduationCap size={14} />,
 };
 
 interface PublicationCardProps {
@@ -30,9 +24,11 @@ interface PublicationCardProps {
   canEdit?: boolean;
   onDelete?: (id: string) => void;
   isDeleting?: boolean;
+  /** Mostra o selo "Aguardando aprovação" no cabeçalho do cartão. */
+  pending?: boolean;
 }
 
-export function PublicationCard({ publication, canDelete, canEdit, onDelete, isDeleting }: PublicationCardProps) {
+export function PublicationCard({ publication, canDelete, canEdit, onDelete, isDeleting, pending }: PublicationCardProps) {
   const queryClient = useQueryClient();
 
   const handleMouseEnter = useCallback(() => {
@@ -46,27 +42,32 @@ export function PublicationCard({ publication, canDelete, canEdit, onDelete, isD
     });
   }, [queryClient, publication.id]);
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const authors = publication.authors.map((a) => a.name.split(" ").at(-1)).join(", ");
+
   return (
-    <div className="relative" onMouseEnter={handleMouseEnter}>
-      {/* Botões de ação — canto superior direito */}
+    <div className="relative h-full min-w-0" onMouseEnter={handleMouseEnter}>
       {(canEdit || (canDelete && onDelete)) && (
         <div className="absolute top-3 right-3 flex items-center gap-1 z-10">
           {canEdit && (
             <Link
               href={`/publicacoes/${publication.id}/editar`}
               onClick={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg text-neutral-300 dark:text-neutral-600 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-all"
+              aria-label="Editar publicação"
               title="Editar publicação"
+              className="w-9 h-9 inline-flex items-center justify-center rounded text-muted hover:text-ink hover:bg-sunken transition-colors"
             >
               <Pencil size={15} />
             </Link>
           )}
           {canDelete && onDelete && (
             <button
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (confirm("Tem certeza que deseja excluir esta publicação?")) onDelete(publication.id); }}
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConfirmOpen(true); }}
               disabled={isDeleting}
-              className="p-1.5 rounded-lg text-neutral-300 dark:text-neutral-600 hover:text-danger-500 hover:bg-danger-50 dark:hover:bg-danger-500/10 transition-all disabled:opacity-50"
+              aria-label="Excluir publicação"
               title="Excluir publicação"
+              className="w-9 h-9 inline-flex items-center justify-center rounded text-muted hover:text-bad hover:bg-bad-soft transition-colors disabled:opacity-50"
             >
               <Trash2 size={15} />
             </button>
@@ -74,65 +75,69 @@ export function PublicationCard({ publication, canDelete, canEdit, onDelete, isD
         </div>
       )}
 
-      <Link href={`/publicacoes/${publication.id}`} className="block group">
-        <article className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:-translate-y-0.5 transition-all duration-200">
-          {/* Header row */}
-          <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center text-brand-600 dark:text-brand-400 flex-shrink-0">
-              {TYPE_ICON[publication.type]}
-            </div>
-            <div className="flex-1 min-w-0 pr-6">
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <Badge variant={TYPE_COLOR[publication.type]}>{TYPE_LABELS[publication.type]}</Badge>
-                <span className="text-xs text-neutral-400">{publication.year}</span>
-              </div>
-              <h3 className="font-display font-bold text-neutral-900 dark:text-neutral-100 text-[15px] leading-snug group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors line-clamp-2 break-words">
-                {publication.title}
-              </h3>
-            </div>
+      <Link href={`/publicacoes/${publication.id}`} className="block group h-full rounded-lg focus-visible:outline-offset-4">
+        <article className="spotlight h-full flex flex-col bg-surface border border-line rounded-lg p-5 transition-[border-color,transform] duration-300 ease-out group-hover:border-line-strong/70 group-hover:-translate-y-0.5 motion-reduce:group-hover:translate-y-0">
+          <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 mb-4 label-mono text-muted", (canEdit || canDelete) && "pr-20")}>
+            <span aria-hidden="true" className="inline-flex">{TYPE_ICON[publication.type]}</span>
+            <span className="text-ink">{TYPE_LABELS[publication.type]}</span>
+            <span aria-hidden="true" className="w-0.5 h-0.5 rounded-full bg-muted" />
+            <span className="tabular-nums">{publication.year}</span>
+            {pending && (
+              <Badge variant="warning"><Clock size={11} /> Aguardando aprovação</Badge>
+            )}
           </div>
 
-          {/* Abstract */}
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed line-clamp-3 mb-4 break-words overflow-hidden whitespace-pre-line">
+          <h3 className="font-display font-semibold text-ink text-xl leading-snug tracking-[-0.02em] mb-2 line-clamp-2 break-words group-hover:underline underline-offset-4 decoration-signal decoration-2">
+            {publication.title}
+          </h3>
+
+          <p className="text-sm text-muted leading-relaxed line-clamp-3 mb-4 break-words overflow-hidden whitespace-pre-line">
             {publication.abstract}
           </p>
 
-          {/* Authors */}
-          <div className="flex items-center gap-2 mb-3">
-            <div className="flex -space-x-1.5">
-              {publication.authors.slice(0, 3).map((a) => (
-                <Avatar key={a.id} name={a.name} size="sm" src={(a as any).avatar} />
-              ))}
+          {publication.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {publication.tags.slice(0, 4).map((tag) => <Tag key={tag}>#{tag}</Tag>)}
             </div>
-            <span className="text-xs text-neutral-500">
-              {publication.authors.map((a) => a.name.split(" ").at(-1)).join(", ")}
-            </span>
-          </div>
+          )}
 
-          {/* Tags */}
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {publication.tags.slice(0, 4).map((tag) => (
-              <span key={tag} className="text-[11px] px-2 py-0.5 rounded-md bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 font-medium">
-                #{tag}
-              </span>
-            ))}
-          </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-between pt-3 border-t border-neutral-100 dark:border-neutral-700">
-            <div className="flex items-center gap-2">
-              {publication.project && (
-                <span className="text-xs text-brand-600 dark:text-brand-400 font-medium truncate max-w-[200px]">
-                  → {publication.project.title}
-                </span>
-              )}
+          <div className="mt-auto pt-3 border-t border-line flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex -space-x-1.5 shrink-0">
+                {publication.authors.slice(0, 3).map((a) => (
+                  <Avatar key={a.id} name={a.name} size="sm" src={(a as any).avatar} />
+                ))}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs text-ink truncate">{authors}</p>
+                {publication.project && (
+                  <p className="label-mono text-muted truncate">Projeto · {publication.project.title}</p>
+                )}
+              </div>
             </div>
-            <span className="text-brand-500 group-hover:translate-x-0.5 transition-transform">
-              <ArrowRight size={16} />
-            </span>
+            <ArrowRight size={16} aria-hidden="true" className="text-muted group-hover:text-ink group-hover:translate-x-0.5 transition shrink-0" />
           </div>
         </article>
       </Link>
+
+      {canDelete && onDelete && (
+        <Modal
+          open={confirmOpen}
+          onClose={() => setConfirmOpen(false)}
+          label="Confirmação"
+          title="Excluir publicação?"
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmOpen(false)}>Cancelar</Button>
+              <Button variant="danger" loading={isDeleting} onClick={() => { onDelete(publication.id); setConfirmOpen(false); }}>
+                Excluir publicação
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-muted">Esta ação não pode ser desfeita.</p>
+        </Modal>
+      )}
     </div>
   );
 }

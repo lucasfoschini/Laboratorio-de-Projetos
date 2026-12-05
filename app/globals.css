@@ -2,17 +2,224 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design system "Sinapse" (v2): futurista editorial, escuro por padrão.
+ * Metáfora: a rede de ideias do laboratório. Neutros grafite levemente frios + um acento
+ * "fósforo" (verde-limão elétrico) usado só em ação, foco e sinais vivos (≈5–10% da tela).
+ * Papéis de cor como canais RGB, consumidos pelo Tailwind com <alpha-value>.
+ * Contraste AA conferido: ink/muted/signal-text e status >= 4.5 sobre paper e surface; line-strong >= 3.
+ */
 @layer base {
+  :root {
+    --paper: 248 249 248;
+    --surface: 255 255 255;
+    --sunken: 240 242 241;
+    --ink: 10 12 13;
+    --muted: 88 95 100;
+    --faint: 140 147 152;        /* decorativo, nunca texto essencial */
+    --line: 226 229 230;
+    --line-strong: 135 143 148;  /* borda de campos (>= 3:1) */
+    --grid: 10 12 13;
+    --signal: 197 242 74;        /* fósforo: superfície de ação. Texto sobre ele: on-signal */
+    --signal-text: 74 107 0;     /* fósforo legível como texto/foco no claro */
+    --signal-soft: 238 250 208;
+    --glow: 122 170 10;          /* no claro a luz precisa de mais massa para aparecer */
+    --ok: 18 115 54;
+    --ok-soft: 226 245 233;
+    --warn: 138 90 0;
+    --warn-soft: 250 240 216;
+    --bad: 198 40 40;
+    --bad-soft: 252 228 226;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --paper: 9 10 11;
+    --surface: 17 19 21;
+    --sunken: 13 15 16;
+    --ink: 237 239 238;
+    --muted: 152 159 164;
+    --faint: 98 105 110;
+    --line: 33 37 40;
+    --line-strong: 96 104 110;
+    --grid: 237 239 238;
+    --signal: 197 242 74;
+    --signal-text: 197 242 74;
+    --signal-soft: 31 40 14;
+    --glow: 197 242 74;
+    --ok: 94 214 140;
+    --ok-soft: 14 36 24;
+    --warn: 240 193 84;
+    --warn-soft: 42 34 14;
+    --bad: 255 122 112;
+    --bad-soft: 46 20 19;
+  }
+
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
 
   h1, h2, h3, h4, h5 {
-    font-family: var(--font-syne), system-ui, sans-serif;
+    font-family: var(--font-display), system-ui, sans-serif;
+    letter-spacing: -0.03em;
   }
 
-  /* ── Dark mode overrides ── */
-  .dark {
-    color-scheme: dark;
+  ::selection { background: rgb(var(--signal) / 0.3); }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--signal-text));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
+@layer components {
+  /* Matriz de pontos discreta (fundo de áreas vazias e do hero). */
+  .bg-grid {
+    background-image: radial-gradient(rgb(var(--grid) / 0.12) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  /* Rótulo técnico: mono, caixa alta, pequeno. */
+  .label-mono {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Título editorial com luz vindo de cima (texto continua sólido para leitores e contraste). */
+  .text-sheen {
+    background: linear-gradient(180deg, rgb(var(--ink)) 30%, rgb(var(--ink) / 0.62));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Holofote que segue o ponteiro (variáveis --mx/--my via components/motion/Spotlight). */
+  .spotlight { position: relative; isolation: isolate; }
+  .spotlight::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--glow) / 0.08), transparent 45%);
+  }
+  .spotlight:hover::before { opacity: 1; }
+
+  /* Linha de luz no topo de superfícies de destaque. */
+  .edge-light {
+    background-image: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.18), transparent);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+  }
+
+  /* Entrada única ao rolar (components/motion/Reveal). Sem JS ou com movimento reduzido: visível. */
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity 600ms cubic-bezier(.2,.7,.2,1), transform 600ms cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+  .reveal.is-in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+
+  /* Entrada da página ao navegar (app/template.tsx). */
+  .page-in { animation: pageIn 360ms cubic-bezier(.2,.7,.2,1) both; }
+  /* Entrada escalonada do hero. */
+  .rise { animation: rise 800ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+}
+
+@keyframes pageIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--glow) / 0.5); } 50% { box-shadow: 0 0 0 5px rgb(var(--glow) / 0); } }
+
+/* ── Troca de tema "sinapse" (contexts/theme.tsx) ─────────────────────────────
+   O novo tema entra por clip-path circular (JS); aqui só se desliga o crossfade padrão
+   e se desenha o anel de luz que viaja na borda da onda. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { transform-origin: center; }
+.theme-ring { position: fixed; pointer-events: none; border-radius: 9999px; view-transition-name: theme-ring; }
+::view-transition-group(theme-ring) {
+  animation-duration: 700ms;
+  animation-timing-function: cubic-bezier(.7,0,.3,1);
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 1.5px rgb(197 242 74 / 0.95),
+    0 0 24px 4px rgb(197 242 74 / 0.45),
+    inset 0 0 48px 6px rgb(197 242 74 / 0.18);
+}
+::view-transition-old(theme-ring),
+::view-transition-new(theme-ring) { animation: none; opacity: 0; }
+
+/* Ícone sol/lua: gira para dentro ao trocar. */
+.icon-in { animation: iconIn 500ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes iconIn { from { opacity: 0; transform: rotate(-90deg) scale(0.4); } to { opacity: 1; transform: none; } }
+
+/* ── FAQ "sinapse" (app/ajuda) ────────────────────────────────────────────────
+   <details> nativo: altura anima de 0 a auto (interpolate-size + ::details-content, Chrome/Edge;
+   nos demais abre direto). Ao abrir, um fio fósforo cresce na lateral, o marcador "+" vira "×"
+   e a resposta sobe de leve. Tudo desligado com movimento reduzido (regra global). */
+.faq-item { interpolate-size: allow-keywords; position: relative; }
+.faq-item::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: block-size 420ms cubic-bezier(.2,.7,.2,1), opacity 300ms ease-out, content-visibility 420ms allow-discrete;
+}
+.faq-item[open]::details-content { block-size: auto; opacity: 1; }
+.faq-item::before {
+  content: "";
+  position: absolute;
+  left: -1px; top: 14px; bottom: 14px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgb(var(--signal));
+  box-shadow: 0 0 12px rgb(var(--glow) / 0.7);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 420ms cubic-bezier(.2,.7,.2,1);
+}
+.faq-item[open]::before { transform: scaleY(1); }
+.faq-item > summary { list-style: none; }
+.faq-item > summary::-webkit-details-marker { display: none; }
+.faq-plus { position: relative; width: 14px; height: 14px; flex-shrink: 0; transition: transform 420ms cubic-bezier(.2,.7,.2,1); }
+.faq-plus::before, .faq-plus::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; margin-top: -0.75px; border-radius: 2px; background: currentColor; transition: transform 420ms cubic-bezier(.2,.7,.2,1); }
+.faq-plus::after { transform: rotate(90deg); }
+.faq-item[open] .faq-plus { transform: rotate(135deg); color: rgb(var(--signal-text)); }
+.faq-answer { transform: translateY(-6px); transition: transform 420ms cubic-bezier(.2,.7,.2,1); }
+.faq-item[open] .faq-answer { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .faq-item::details-content { transition: none; }
+}
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+
+/* ── Avisos (sonner, app/layout.tsx) ─────────────────────────────────────────
+   Fio de cor na lateral + ícone na cor do tipo; sucesso usa o fósforo. A barra de baixo
+   esvazia no tempo do aviso (pausa quando o sonner pausa, ao passar o mouse). */
+.toast-lexa::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: rgb(var(--muted)); }
+.toast-lexa::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: currentColor; opacity: 0.35; transform-origin: left;
+  animation: toastTimer 5s linear forwards;
+}
+.toast-lexa[data-expanded="true"]::after, .toast-lexa:hover::after { animation-play-state: paused; }
+.toast-loading::after { display: none; }
+.toast-success { color: rgb(var(--signal-text)); }
+.toast-success::before { background: rgb(var(--signal)); box-shadow: 0 0 12px rgb(var(--glow) / 0.7); }
+.toast-error { color: rgb(var(--bad)); }
+.toast-error::before { background: rgb(var(--bad)); }
+.toast-warning { color: rgb(var(--warn)); }
+.toast-warning::before { background: rgb(var(--warn)); }
+.toast-info { color: rgb(var(--ink)); }
+.toast-lexa .toast-icon { color: inherit; }
+.toast-lexa [data-title], .toast-lexa [data-content] { color: rgb(var(--ink)); }
+@keyframes toastTimer { from { transform: scaleX(1); } to { transform: scaleX(0); } }

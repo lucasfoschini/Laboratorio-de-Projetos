@@ -1,183 +1,107 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { X, Mail, Building2, GraduationCap, Github, Linkedin, Phone, BookOpen, FolderOpen, Users } from "lucide-react";
+import { Mail, Building2, GraduationCap, Github, Linkedin, Phone } from "lucide-react";
 import { useUserProfile } from "@/lib/hooks/useQueries";
-import { Skeleton } from "@/components/ui";
+import { Badge, DataList, Skeleton } from "@/components/ui";
+import { Modal } from "@/components/ui/Modal";
 
 interface UserProfileModalProps {
   userId: string | null;
   onClose: () => void;
 }
 
+const EXT_LINK = "inline-flex items-center gap-1.5 h-11 sm:h-8 px-3 rounded-full bg-ink/[0.03] text-ink text-[13px] font-semibold ring-1 ring-inset ring-line-strong hover:bg-ink/[0.08] transition-colors duration-200";
+
 export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
   const { data: profile, isLoading } = useUserProfile(userId);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // ✅ Só trava o scroll quando realmente há um modal aberto
-    if (!userId) return;
-
-    const handleKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", handleKey);
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKey);
-      document.body.style.overflow = "";
-    };
-  }, [userId, onClose]);
-
-  if (!userId) return null;
 
   const initials = profile?.name
     ?.split(" ").slice(0, 2).map((n: string) => n[0]).join("").toUpperCase() ?? "?";
 
-  const roleLabel = profile?.role === "PROFESSOR" || profile?.role === "professor"
-    ? "Professor" : "Aluno";
-
+  const isProfessor = profile?.role === "PROFESSOR" || profile?.role === "professor";
   const counts = profile?._count;
 
+  const info = [
+    profile?.email && { key: "email", icon: <Mail size={14} />, node: <a href={`mailto:${profile.email}`} className="truncate hover:underline decoration-signal underline-offset-4">{profile.email}</a> },
+    profile?.department && { key: "dep", icon: <GraduationCap size={14} />, node: <span className="truncate">{profile.department}</span> },
+    profile?.institution && { key: "inst", icon: <Building2 size={14} />, node: <span className="truncate">{profile.institution}</span> },
+    profile?.phone && { key: "phone", icon: <Phone size={14} />, node: <span>{profile.phone}</span> },
+  ].filter(Boolean) as { key: string; icon: React.ReactNode; node: React.ReactNode }[];
+
   return (
-    <div
-      ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
+    <Modal
+      open={!!userId}
+      onClose={onClose}
+      label={isLoading ? undefined : isProfessor ? "PROFESSOR" : "ALUNO"}
+      title={isLoading ? "Perfil" : profile?.name ?? "Perfil"}
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-
-        {/* Header com gradiente */}
-        <div className="relative bg-gradient-to-br from-emerald-500 to-teal-600 px-6 pt-8 pb-14">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white transition-colors"
-          >
-            <X size={15} />
-          </button>
-
-          {isLoading ? (
-            <div className="flex items-end gap-4">
-              <Skeleton className="w-16 h-16 rounded-2xl bg-white/30" />
-              <div className="flex-1 pb-1 space-y-2">
-                <Skeleton className="h-5 w-36 bg-white/30" />
-                <Skeleton className="h-3.5 w-24 bg-white/30" />
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-end gap-4">
-              <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/20 flex items-center justify-center flex-shrink-0 ring-2 ring-white/40 shadow-lg">
-                {profile?.avatar ? (
-                  <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="font-bold text-white text-xl">{initials}</span>
-                )}
-              </div>
-              <div className="flex-1 pb-1">
-                <h2 className="font-bold text-white text-lg leading-tight">{profile?.name}</h2>
-                <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/20 text-white/90">
-                  {roleLabel}
-                </span>
-              </div>
-            </div>
-          )}
+      {isLoading ? (
+        <div aria-busy="true" className="space-y-3">
+          <span className="sr-only">Carregando…</span>
+          {[1, 2, 3].map(i => <Skeleton key={i} className="h-4 w-full" />)}
         </div>
-
-        {/* Stats */}
-        {!isLoading && counts && (
-          <div className="flex -mt-6 mx-5 gap-2 relative z-10">
-            {[
-              { icon: <FolderOpen size={13} />, value: counts.ownedProjects,  label: "Projetos"      },
-              { icon: <Users size={13} />,      value: counts.memberProjects,  label: "Participações" },
-              { icon: <BookOpen size={13} />,   value: counts.publications,    label: "Publicações"   },
-            ].map(({ icon, value, label }) => (
-              <div key={label} className="flex-1 bg-white rounded-2xl shadow-md border border-neutral-100 px-3 py-2.5 text-center">
-                <div className="flex items-center justify-center gap-1 text-emerald-600 mb-0.5">{icon}</div>
-                <p className="font-bold text-neutral-900 text-base leading-none">{value ?? 0}</p>
-                <p className="text-[10px] text-neutral-400 mt-0.5">{label}</p>
-              </div>
-            ))}
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-xl overflow-hidden bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
+              {profile?.avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
+              ) : (
+                <span aria-hidden="true" className="font-display font-bold text-xl text-ink">{initials}</span>
+              )}
+            </div>
+            <Badge variant={isProfessor ? "brand" : "neutral"}>{isProfessor ? "Professor" : "Aluno"}</Badge>
           </div>
-        )}
 
-        {/* Body */}
-        <div className="px-5 py-5 space-y-4">
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1,2,3].map(i => <Skeleton key={i} className="h-4 w-full" />)}
-            </div>
-          ) : (
-            <>
-              {profile?.bio && (
-                <p className="text-sm text-neutral-600 leading-relaxed">{profile.bio}</p>
-              )}
-
-              <div className="space-y-2">
-                {profile?.email && (
-                  <a href={`mailto:${profile.email}`} className="flex items-center gap-2.5 text-sm text-neutral-600 hover:text-emerald-600 transition-colors group">
-                    <div className="w-7 h-7 rounded-lg bg-neutral-100 group-hover:bg-emerald-50 flex items-center justify-center text-neutral-400 group-hover:text-emerald-600 transition-colors flex-shrink-0">
-                      <Mail size={13} />
-                    </div>
-                    <span className="truncate">{profile.email}</span>
-                  </a>
-                )}
-                {profile?.department && (
-                  <div className="flex items-center gap-2.5 text-sm text-neutral-600">
-                    <div className="w-7 h-7 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-400 flex-shrink-0">
-                      <GraduationCap size={13} />
-                    </div>
-                    <span className="truncate">{profile.department}</span>
-                  </div>
-                )}
-                {profile?.institution && (
-                  <div className="flex items-center gap-2.5 text-sm text-neutral-600">
-                    <div className="w-7 h-7 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-400 flex-shrink-0">
-                      <Building2 size={13} />
-                    </div>
-                    <span className="truncate">{profile.institution}</span>
-                  </div>
-                )}
-                {profile?.phone && (
-                  <div className="flex items-center gap-2.5 text-sm text-neutral-600">
-                    <div className="w-7 h-7 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-400 flex-shrink-0">
-                      <Phone size={13} />
-                    </div>
-                    <span>{profile.phone}</span>
-                  </div>
-                )}
-              </div>
-
-              {(profile?.linkedin || profile?.github) && (
-                <div className="flex gap-2 pt-1">
-                  {profile.linkedin && (
-                    <a href={profile.linkedin} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
-                      <Linkedin size={12} /> LinkedIn
-                    </a>
-                  )}
-                  {profile.github && (
-                    <a href={profile.github} target="_blank" rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 transition-colors">
-                      <Github size={12} /> GitHub
-                    </a>
-                  )}
-                </div>
-              )}
-
-              <a
-                href={`/usuarios/${userId}`}
-                onClick={onClose}
-                className="block w-full text-center text-xs font-semibold text-emerald-600 hover:text-emerald-800 py-2 border-t border-neutral-100 mt-2 transition-colors"
-              >
-                Ver perfil completo →
-              </a>
-            </>
+          {counts && (
+            <DataList
+              cols={3}
+              items={[
+                { label: "Projetos",      value: counts.ownedProjects  ?? 0 },
+                { label: "Participações", value: counts.memberProjects ?? 0 },
+                { label: "Publicações",   value: counts.publications   ?? 0 },
+              ]}
+            />
           )}
+
+          {profile?.bio && <p className="text-sm text-muted leading-relaxed">{profile.bio}</p>}
+
+          {info.length > 0 && (
+            <ul className="space-y-2">
+              {info.map(({ key, icon, node }) => (
+                <li key={key} className="flex items-center gap-2.5 text-sm text-ink min-w-0">
+                  <span aria-hidden="true" className="text-muted shrink-0">{icon}</span>
+                  {node}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {(profile?.linkedin || profile?.github) && (
+            <div className="flex gap-2 flex-wrap">
+              {profile.linkedin && (
+                <a href={profile.linkedin} target="_blank" rel="noopener noreferrer" className={EXT_LINK}>
+                  <Linkedin size={13} aria-hidden="true" /> LinkedIn
+                </a>
+              )}
+              {profile.github && (
+                <a href={profile.github} target="_blank" rel="noopener noreferrer" className={EXT_LINK}>
+                  <Github size={13} aria-hidden="true" /> GitHub
+                </a>
+              )}
+            </div>
+          )}
+
+          <a
+            href={`/usuarios/${userId}`}
+            onClick={onClose}
+            className="flex items-center justify-center min-h-11 sm:min-h-0 sm:py-2 border-t border-line text-sm font-semibold text-ink underline decoration-signal decoration-2 underline-offset-4"
+          >
+            Ver perfil completo →
+          </a>
         </div>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 }

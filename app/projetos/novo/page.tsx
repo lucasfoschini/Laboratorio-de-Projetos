@@ -1,21 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseTags, joinTags } from "@/lib/utils";
 import { getErrorMessage, getFieldErrors } from "@/lib/api/errors";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, FlaskConical, Search, X } from "lucide-react";
+import { ArrowLeft, Search, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Button } from "@/components/ui";
+import { Button, Input, Textarea, Chip, Avatar, PageHeader } from "@/components/ui";
+import { Stepper, StepperNav, type StepItem } from "@/components/ui/Stepper";
 import { projectCreateSchema, type ProjectSchema } from "@/lib/schemas";
 import { useCreateProject } from "@/lib/hooks/useQueries";
 import { useAuth } from "@/contexts/auth";
-import { AREA_LABELS, cn } from "@/lib/utils";
+import { AREA_LABELS } from "@/lib/utils";
 import { usersApi, aiApi } from "@/lib/api/axios";
-import { Sparkles } from "lucide-react";
 
 const AREA_KEYS = [
   "controle_sistemas", "sistemas_mecatronicos", "acionamentos_eletricos",
@@ -24,19 +24,36 @@ const AREA_KEYS = [
   "projeto_computador", "simulacao_computacional",
 ] as const;
 
-const Field = ({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) => (
-  <div className="flex flex-col gap-1.5">
-    <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">{label}</label>
-    {children}
-    {error && <p role="alert" className="text-xs text-danger-500">{error}</p>}
-  </div>
-);
+const STEPS: StepItem[] = [
+  { id: "identificacao", label: "Identificação" },
+  { id: "vagas", label: "Vagas e prazos" },
+  { id: "detalhes", label: "Detalhes técnicos" },
+  { id: "contato", label: "Contato" },
+  { id: "membros", label: "Membros do grupo" },
+];
 
-const inputCls = (err?: string) => cn(
-  "w-full h-10 rounded-xl border bg-white dark:bg-neutral-800 text-sm px-3 outline-none transition-all dark:text-neutral-100",
-  "border-neutral-300 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20",
-  err && "border-danger-500",
-);
+// Campos validados por etapa (ordem visual, usada para foco no primeiro erro).
+const STEP_FIELDS: (keyof ProjectSchema)[][] = [
+  ["title", "description", "area"],
+  ["vacancies", "startDate", "applicationDeadline"],
+  ["tempo", "custo", "escopo"],
+  ["contactEmail", "contactInfo"],
+  [],
+];
+
+// Todas as etapas ficam montadas (react-hook-form mantém registros); só a ativa aparece.
+function StepPanel({ index, active, title, description, children }: { index: number; active: boolean; title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section hidden={!active} aria-labelledby={`etapa-${index}-titulo`} className={active ? "animate-fade-up" : undefined}>
+      <div className="bg-surface rounded-lg border border-line p-5 sm:p-8">
+        <p className="label-mono text-muted mb-2">Etapa {String(index + 1).padStart(2, "0")}</p>
+        <h2 id={`etapa-${index}-titulo`} data-step-title tabIndex={-1} className="font-display font-semibold tracking-[-0.03em] text-2xl sm:text-3xl text-ink outline-none">{title}</h2>
+        {description && <p className="text-sm text-muted mt-2">{description}</p>}
+        <div className="mt-6">{children}</div>
+      </div>
+    </section>
+  );
+}
 
 export default function NovoProjetoPage() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -49,11 +66,48 @@ export default function NovoProjetoPage() {
   const [apiError, setApiError]               = useState("");
   const [selectedAreas, setSelectedAreas]     = useState<string[]>([]);
   const [aiLoadingTags, setAiLoadingTags]     = useState(false);
+  const [step, setStep]                     = useState(0);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const wizardRef = useRef<HTMLDivElement>(null);
+  const stepMounted = useRef(false);
 
-  const { register, handleSubmit, watch, setValue, setError, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
+  const { register, handleSubmit, watch, setValue, setError, trigger, setFocus, getFieldState, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
     resolver: zodResolver(projectCreateSchema),
     defaultValues: { vacancies: 5, custo: 0 },
   });
+
+  const lastStep = STEPS.length - 1;
+
+  // Foco no primeiro campo com erro da etapa (area é input hidden: foca o primeiro chip).
+  const focusFirstError = (fields: (keyof ProjectSchema)[]) => {
+    const first = fields.find((f) => getFieldState(f).error);
+    if (!first) return;
+    if (first === "area") wizardRef.current?.querySelector<HTMLElement>("fieldset button")?.focus();
+    else setFocus(first);
+  };
+
+  const goNext = async () => {
+    const fields = STEP_FIELDS[step];
+    if (fields.length && !(await trigger(fields))) {
+      focusFirstError(fields);
+      return;
+    }
+    setStep((s) => Math.min(s + 1, lastStep));
+  };
+
+  // Leva à primeira etapa com erro e foca o campo.
+  const goToFirstErrorStep = (names: string[]) => {
+    const idx = STEP_FIELDS.findIndex((fs) => fs.some((f) => names.includes(f)));
+    if (idx < 0) return;
+    setStep(idx);
+    setTimeout(() => focusFirstError(STEP_FIELDS[idx].filter((f) => names.includes(f))), 0);
+  };
+
+  useEffect(() => {
+    if (!stepMounted.current) { stepMounted.current = true; return; }
+    wizardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    wizardRef.current?.querySelector<HTMLElement>(`#etapa-${step}-titulo`)?.focus({ preventScroll: true });
+  }, [step]);
 
   const currentVacancies   = Number(watch("vacancies")) || 1;
   const maxExtraMembers    = Math.max(0, currentVacancies - 1);
@@ -62,6 +116,10 @@ export default function NovoProjetoPage() {
   useEffect(() => {
     if (!isLoading && !isAuthenticated) router.push("/auth/login");
   }, [isLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (apiError) errorRef.current?.focus();
+  }, [apiError]);
 
   useEffect(() => {
     if (memberSearch.length < 2) { setSearchResults([]); return; }
@@ -98,7 +156,7 @@ export default function NovoProjetoPage() {
   const onSubmit = async (data: ProjectSchema) => {
     try {
       setApiError("");
-      if (selectedAreas.length === 0) { setApiError("Selecione pelo menos uma área temática."); return; }
+      if (selectedAreas.length === 0) { setApiError("Selecione pelo menos uma área temática."); setStep(0); return; }
       const totalMembers = selectedMembers.length + 1;
       if (totalMembers > Number(data.vacancies)) {
         setApiError(`Você adicionou ${selectedMembers.length} membro${selectedMembers.length !== 1 ? "s" : ""} mas definiu apenas ${data.vacancies} vaga${Number(data.vacancies) !== 1 ? "s" : ""}. Aumente as vagas ou remova membros.`);
@@ -127,9 +185,11 @@ export default function NovoProjetoPage() {
       router.push("/dashboard");
     } catch (err: any) {
       // Erros de validação da API aparecem no próprio campo; o formulário continua preenchido.
+      const failed: string[] = [];
       for (const [field, message] of Object.entries(getFieldErrors(err))) {
-        if (field in projectCreateSchema.shape) setError(field as keyof ProjectSchema, { message });
+        if (field in projectCreateSchema.shape) { setError(field as keyof ProjectSchema, { message }); failed.push(field); }
       }
+      if (failed.length) goToFirstErrorStep(failed);
       const msg = getErrorMessage(err, "Erro ao criar projeto.");
       setApiError(msg);
       toast.error("Erro ao publicar projeto", { description: msg });
@@ -138,66 +198,62 @@ export default function NovoProjetoPage() {
 
   if (isLoading) return null;
 
+  const areaError = selectedAreas.length === 0 && errors.area?.message ? "Selecione pelo menos uma área" : undefined;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:text-brand-600 mb-6 transition-colors group">
-        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" /> Dashboard
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
+      <Link href="/dashboard" className="inline-flex items-center gap-1.5 min-h-11 text-sm text-muted hover:text-ink mb-2 transition-colors">
+        <ArrowLeft size={14} /> Dashboard
       </Link>
 
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center">
-          <FlaskConical size={20} className="text-brand-600" />
-        </div>
-        <div>
-          <h1 className="font-display font-extrabold text-2xl text-neutral-900 dark:text-neutral-100">Criar Projeto</h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Preencha os dados do seu projeto de extensão</p>
-        </div>
-      </div>
+      <PageHeader label="Projetos" title="Criar Projeto" description="Preencha os dados do seu projeto de extensão" />
 
       {apiError && (
-        <div className="mb-4 p-3 rounded-xl bg-danger-50 border border-red-200 text-danger-700 text-sm">{apiError}</div>
+        <div ref={errorRef} tabIndex={-1} role="alert" className="mb-4 p-3 rounded bg-bad-soft border border-bad/30 text-bad text-sm outline-none">{apiError}</div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl shadow-card divide-y divide-neutral-100 dark:divide-neutral-700">
+      <div ref={wizardRef} className="scroll-mt-20">
+      <Stepper steps={STEPS} current={step} onStepClick={setStep} />
+
+      <form
+        onSubmit={handleSubmit(onSubmit, (errs) => goToFirstErrorStep(Object.keys(errs)))}
+        onKeyDown={(e) => {
+          // Enter em campo de etapa intermediária avança em vez de enviar; na busca de membros nunca envia.
+          const el = e.target as HTMLElement;
+          if (e.key !== "Enter" || el.tagName !== "INPUT") return;
+          if (el.getAttribute("aria-label") === "Buscar usuário") { e.preventDefault(); return; }
+          if (step < lastStep) { e.preventDefault(); void goNext(); }
+        }}
+        className="flex flex-col gap-6"
+      >
 
         {/* ── Básico ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Informações básicas</h2>
+        <StepPanel index={0} active={step === 0} title="Identificação" description="Dê um nome e descreva o projeto.">
           <div className="flex flex-col gap-4">
-            <Field label="Título do projeto *" error={errors.title?.message}>
-              <input placeholder="Ex: Dispositivo de Soldagem de Braço de Suspensão" className={inputCls(errors.title?.message)} {...register("title")} />
-            </Field>
-            <Field label="Descrição *" error={errors.description?.message}>
-              <textarea rows={4} placeholder="Descreva o objetivo, metodologia e impacto esperado..." className={cn("rounded-xl border border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100", errors.description?.message && "border-danger-500")} {...register("description")} />
-            </Field>
-            <Field label="Áreas temáticas *" error={selectedAreas.length === 0 && errors.area?.message ? "Selecione pelo menos uma área" : undefined}>
+            <Input label="Título do projeto *" placeholder="Ex: Dispositivo de Soldagem de Braço de Suspensão" error={errors.title?.message} {...register("title")} />
+            <Textarea label="Descrição *" rows={4} placeholder="Descreva o objetivo, metodologia e impacto esperado..." error={errors.description?.message} {...register("description")} />
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-sm font-medium text-ink mb-1.5">Áreas temáticas *</legend>
               <input type="hidden" {...register("area")} />
-              <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-2">
                 {AREA_KEYS.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => toggleArea(a)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all",
-                      selectedAreas.includes(a)
-                        ? "bg-brand-600 text-white border-brand-600 shadow-sm"
-                        : "bg-white dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 border-neutral-200 dark:border-neutral-600 hover:border-brand-300 hover:text-brand-600"
-                    )}
-                  >
+                  <Chip key={a} active={selectedAreas.includes(a)} onClick={() => toggleArea(a)}>
                     {AREA_LABELS[a]}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {selectedAreas.length > 0 && (
-                <p className="text-xs text-brand-600 mt-1">{selectedAreas.length} área{selectedAreas.length !== 1 ? "s" : ""} selecionada{selectedAreas.length !== 1 ? "s" : ""}</p>
+                <p className="text-xs text-muted mt-1">{selectedAreas.length} área{selectedAreas.length !== 1 ? "s" : ""} selecionada{selectedAreas.length !== 1 ? "s" : ""}</p>
               )}
-            </Field>
-            <Field label="Tags (separadas por ponto)">
+              {areaError && <p role="alert" className="text-xs text-bad">{areaError}</p>}
+            </fieldset>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="tags-projeto" className="text-sm font-medium text-ink">Tags (separadas por ponto)</label>
               <div className="flex gap-2">
-                <input placeholder="Ex: soldagem. mecatrônica. automação" className={cn(inputCls(), "flex-1")} {...register("tags")} />
-                <button
+                <input id="tags-projeto" placeholder="Ex: soldagem. mecatrônica. automação" className="flex-1 min-w-0 h-11 sm:h-10 rounded border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-faint outline-none hover:border-ink/60 focus:border-signal focus:ring-2 focus:ring-signal/25" {...register("tags")} />
+                <Button
                   type="button"
+                  variant="secondary"
                   disabled={aiLoadingTags}
                   onClick={async () => {
                     const title = watch("title");
@@ -215,133 +271,118 @@ export default function NovoProjetoPage() {
                       setAiLoadingTags(false);
                     }
                   }}
-                  className="flex items-center gap-1.5 px-3 h-10 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 text-xs font-semibold hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-all flex-shrink-0 disabled:opacity-50"
+                  className="flex-shrink-0"
                 >
-                  <Sparkles size={13} />
+                  <Sparkles size={14} />
                   {aiLoadingTags ? "Gerando..." : "Sugerir"}
-                </button>
+                </Button>
               </div>
-            </Field>
+            </div>
           </div>
-        </div>
+        </StepPanel>
 
         {/* ── Vagas e Datas ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Vagas e prazos</h2>
-          <div className="grid md:grid-cols-3 gap-4">
-            <Field label="Vagas disponíveis *" error={errors.vacancies?.message}>
-              <input type="number" min={1} max={100} className={inputCls(errors.vacancies?.message)} {...register("vacancies")} />
-            </Field>
-            <Field label="Data de início">
-              <input type="date" className={inputCls()} {...register("startDate")} />
-            </Field>
-            <Field label="Prazo de inscrição">
-              <input type="date" className={inputCls()} {...register("applicationDeadline")} />
-            </Field>
+        <StepPanel index={1} active={step === 1} title="Vagas e prazos" description="Defina quantas vagas e quando começa.">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Input label="Vagas disponíveis *" type="number" min={1} max={100} error={errors.vacancies?.message} {...register("vacancies")} />
+            <Input label="Data de início" type="date" {...register("startDate")} />
+            <Input label="Prazo de inscrição" type="date" {...register("applicationDeadline")} />
           </div>
-        </div>
+        </StepPanel>
 
         {/* ── Detalhes técnicos ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Detalhes técnicos</h2>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Duração estimada *" error={errors.tempo?.message}>
-              <input placeholder="Ex: 6 meses, 1 ano" className={inputCls(errors.tempo?.message)} {...register("tempo")} />
-            </Field>
-            <Field label="Custo previsto (R$)">
-              <input type="number" min={0} placeholder="0" className={inputCls()} {...register("custo")} />
-            </Field>
+        <StepPanel index={2} active={step === 2} title="Detalhes técnicos" description="Duração, custo e escopo do projeto.">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="Duração estimada *" placeholder="Ex: 6 meses, 1 ano" error={errors.tempo?.message} {...register("tempo")} />
+            <Input label="Custo previsto (R$)" type="number" min={0} placeholder="0" {...register("custo")} />
           </div>
           <div className="mt-4">
-            <Field label="Escopo detalhado *" error={errors.escopo?.message}>
-              <textarea rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas (mínimo de 5 caracteres)..." className={cn("rounded-xl border", errors.escopo?.message ? "border-danger-500" : "border-neutral-300 dark:border-neutral-600 p-3 text-sm resize-none outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100")} {...register("escopo")} />
-            </Field>
+            <Textarea label="Escopo detalhado *" rows={3} placeholder="Descreva o escopo técnico e as entregas esperadas (mínimo de 5 caracteres)..." error={errors.escopo?.message} {...register("escopo")} />
           </div>
-        </div>
+        </StepPanel>
 
         {/* ── Contato ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-5">Informações de contato</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">Facilite o contato de quem tiver interesse no projeto.</p>
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="E-mail de contato público" error={errors.contactEmail?.message}>
-              <input type="email" placeholder="contato@projeto.com" className={inputCls(errors.contactEmail?.message)} {...register("contactEmail")} />
-            </Field>
-            <Field label="Informações adicionais">
-              <input placeholder="Ex: LinkedIn, WhatsApp do grupo, Discord..." className={inputCls()} {...register("contactInfo")} />
-            </Field>
+        <StepPanel index={3} active={step === 3} title="Contato">
+          <p className="text-sm text-muted mb-4">Facilite o contato de quem tiver interesse no projeto.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="E-mail de contato público" type="email" placeholder="contato@projeto.com" error={errors.contactEmail?.message} {...register("contactEmail")} />
+            <Input label="Informações adicionais" placeholder="Ex: LinkedIn, WhatsApp do grupo, Discord..." {...register("contactInfo")} />
           </div>
-        </div>
+        </StepPanel>
 
         {/* ── Membros iniciais ── */}
-        <div className="p-6">
-          <h2 className="font-display font-bold text-neutral-800 dark:text-neutral-200 mb-2">Membros do grupo</h2>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-4">
+        <StepPanel index={4} active={step === 4} title="Membros do grupo">
+          <p className="text-sm text-muted mb-4">
             Você é adicionado automaticamente. Pessoas adicionadas aqui entram direto no grupo sem precisar pedir.
             Depois, outros usuários poderão solicitar entrada pelo projeto.
           </p>
 
           {memberLimitReached && (
-            <div className="flex items-center gap-2 p-3 mb-3 rounded-xl bg-warning-50 border border-warning-200 text-warning-700 text-sm">
+            <div className="p-3 mb-3 rounded bg-warn-soft border border-warn/30 text-warn text-sm">
               Limite atingido — você definiu {currentVacancies} vaga{currentVacancies !== 1 ? "s" : ""} e já
               selecionou {selectedMembers.length} membro{selectedMembers.length !== 1 ? "s" : ""} (+ você).
             </div>
           )}
 
           {selectedMembers.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-3">
+            <ul className="flex flex-wrap gap-2 mb-3">
               {selectedMembers.map((m) => (
-                <div key={m.id} className="flex items-center gap-1.5 bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-800 rounded-lg px-2.5 py-1 text-sm text-brand-700 dark:text-brand-300">
+                <li key={m.id} className="flex items-center gap-1 bg-ink/[0.06] border border-line rounded-full pl-3 text-sm text-ink">
                   <span className="font-medium">{m.name}</span>
-                  <button type="button" onClick={() => removeMember(m.id)} className="text-brand-400 hover:text-brand-700">
-                    <X size={12} />
+                  <button type="button" onClick={() => removeMember(m.id)} aria-label={`Remover ${m.name}`} className="w-11 h-11 sm:w-8 sm:h-8 inline-flex items-center justify-center text-muted hover:text-bad">
+                    <X size={14} />
                   </button>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
 
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              value={memberSearch}
-              onChange={(e) => setMemberSearch(e.target.value)}
-              placeholder="Buscar usuário pelo nome ou e-mail..."
-              className="w-full h-10 rounded-xl border border-neutral-300 dark:border-neutral-600 pl-9 pr-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100"
-            />
-          </div>
+          <Input
+            type="text"
+            aria-label="Buscar usuário"
+            leftIcon={<Search size={15} />}
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            placeholder="Buscar usuário pelo nome ou e-mail..."
+          />
 
           {searchResults.length > 0 && (
-            <div className="mt-1 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-md bg-white dark:bg-neutral-800 overflow-hidden">
+            <div className="mt-1 border border-line rounded-lg bg-surface overflow-hidden animate-fade-in">
               {searchResults.map((u) => (
                 <button key={u.id} type="button" onClick={() => addMember(u)}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-left transition-colors">
-                  <div className="w-7 h-7 rounded-full bg-brand-100 dark:bg-brand-900 flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs font-bold text-brand-700 dark:text-brand-300">{u.name[0]}</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-800 dark:text-neutral-200">{u.name}</p>
-                    <p className="text-xs text-neutral-400">{u.email}</p>
+                  className="w-full min-h-11 flex items-center gap-3 px-3 py-2 hover:bg-sunken text-left transition-colors">
+                  <Avatar name={u.name} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink truncate">{u.name}</p>
+                    <p className="text-xs text-muted truncate">{u.email}</p>
                   </div>
                 </button>
               ))}
             </div>
           )}
 
-          {searching && <p className="text-xs text-neutral-400 mt-2">Buscando usuários...</p>}
-        </div>
+          {searching && <p aria-live="polite" className="text-xs text-muted mt-2">Buscando usuários...</p>}
+        </StepPanel>
 
         {/* ── Actions ── */}
-        <div className="px-6 py-4 flex justify-end gap-3 bg-neutral-50 dark:bg-neutral-900/50 rounded-b-2xl">
-          <Link href="/dashboard">
-            <Button type="button" variant="secondary" size="lg">Cancelar</Button>
-          </Link>
-          <Button type="submit" size="lg" loading={isSubmitting}>
-            {isSubmitting ? "Publicando..." : "Publicar projeto"}
-          </Button>
-        </div>
+        <StepperNav
+          current={step}
+          total={STEPS.length}
+          onBack={() => setStep((s) => Math.max(s - 1, 0))}
+          onNext={goNext}
+          cancel={
+            <Link href="/dashboard" className="contents">
+              <Button type="button" variant="secondary" size="lg">Cancelar</Button>
+            </Link>
+          }
+          submit={
+            <Button type="submit" size="lg" loading={isSubmitting}>
+              {isSubmitting ? "Publicando..." : "Publicar projeto"}
+            </Button>
+          }
+        />
       </form>
+      </div>
     </div>
   );
 }

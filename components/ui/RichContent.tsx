@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
+import { cn } from "@/lib/utils";
 
 /**
  * Renderiza texto com imagens inline e formatação Markdown básica.
@@ -40,11 +41,11 @@ function renderInline(text: string): React.ReactNode {
   while ((m = INLINE_RE.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
 
-    if      (m[2] !== undefined) parts.push(<strong key={key++} className="font-semibold">{m[2]}</strong>);
+    if      (m[2] !== undefined) parts.push(<strong key={key++} className="font-semibold text-ink">{m[2]}</strong>);
     else if (m[3] !== undefined) parts.push(<em key={key++}>{m[3]}</em>);
     else if (m[4] !== undefined) parts.push(<del key={key++} className="opacity-60">{m[4]}</del>);
     else if (m[5] !== undefined) parts.push(
-      <code key={key++} className="px-1 py-0.5 rounded bg-neutral-100 dark:bg-neutral-700 text-[0.85em] font-mono">
+      <code key={key++} className="px-1 py-0.5 rounded bg-sunken text-ink text-[0.85em] font-mono">
         {m[5]}
       </code>
     );
@@ -103,21 +104,21 @@ export function RichContent({ text, className }: RichContentProps) {
   const blocks = parseContent(text);
 
   return (
-    <div className={className}>
+    <div className={cn("text-ink leading-[1.75]", className)}>
       {blocks.map((block, idx) => (
         <Fragment key={idx}>
           {block.type === "text" ? (
             <span className="whitespace-pre-line break-words">{renderInline(block.value)}</span>
           ) : (
-            <figure className="my-4">
+            <figure className="my-6">
               <img
                 src={block.src}
                 alt={block.alt || "Imagem da publicação"}
-                className="max-w-full h-auto rounded-xl object-contain shadow-card block"
+                className="max-w-full h-auto rounded-lg border border-line object-contain block"
                 loading="lazy"
               />
               {block.alt && (
-                <figcaption className="text-center text-xs text-neutral-400 dark:text-neutral-500 mt-2 italic">
+                <figcaption className="font-mono text-xs text-muted mt-2">
                   {block.alt}
                 </figcaption>
               )}

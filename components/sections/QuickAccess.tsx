@@ -1,57 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, FlaskConical, LayoutDashboard, Users, Search, Bell } from "lucide-react";
+import type { Route } from "next";
+import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/contexts/auth";
+import { Reveal } from "@/components/motion/Reveal";
 
+/**
+ * "Como funciona" + "Acesso rápido" numa seção só: cada passo explica e já leva ao destino.
+ * Mantém todos os destinos e textos da versão anterior.
+ */
 export function QuickAccess() {
   const { isAuthenticated } = useAuth();
 
+  const steps: { n: string; label: string; title: string; desc: string; links: { href: Route; text: string }[] }[] = [
+    {
+      n: "01", label: "Explore", title: "Analise os Projetos",
+      desc: "Qualquer usuário pode pesquisar e analisar os projetos publicados na plataforma. Diretamente na seção dos Projetos ou pelas publicações, que são oriundas dos Projetos.",
+      links: [{ href: "/projetos", text: "Ver projetos" }],
+    },
+    {
+      n: "02", label: "Participe", title: "Peça para entrar",
+      desc: "Encontrou um projeto interessante? Envie uma solicitação ao grupo e aguarde a aprovação.",
+      links: isAuthenticated
+        ? [{ href: "/dashboard", text: "Gerencie seus projetos e pedidos" }]
+        : [{ href: "/auth/register", text: "Crie sua conta e comece agora" }],
+    },
+    {
+      n: "03", label: "Acompanhe", title: "Acompanhe os Projetos",
+      desc: "Encontrou um projeto interessante? Clique em 'Acompanhar o Projeto' para receber as atualizações e saber quando forem finalizados.",
+      links: [
+        { href: "/projetos", text: "Projetos" },
+        { href: "/publicacoes", text: "Publicações: produção científica e técnica" },
+      ],
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <Link href="/projetos" className="group bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:border-neutral-300 dark:hover:border-neutral-600 transition-all">
-        <div className="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center mb-3">
-          <Search size={22} className="text-brand-600 dark:text-brand-400" />
-        </div>
-        <p className="font-display font-bold text-sm text-neutral-900 dark:text-neutral-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">Analise os Projetos</p>
-        <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 leading-snug">Qualquer usuário pode pesquisar e analisar os projetos publicados na plataforma</p>
-      </Link>
-
-      <Link href="/publicacoes" className="group bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:border-neutral-300 dark:hover:border-neutral-600 transition-all">
-        <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center mb-3">
-          <BookOpen size={22} className="text-emerald-600 dark:text-emerald-400" />
-        </div>
-        <p className="font-display font-bold text-sm text-neutral-900 dark:text-neutral-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">Publicações</p>
-        <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 leading-snug">Produção científica e técnica</p>
-      </Link>
-
-      <Link href="/dashboard" className="group bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:border-neutral-300 dark:hover:border-neutral-600 transition-all">
-        <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-950 flex items-center justify-center mb-3">
-          <LayoutDashboard size={22} className="text-violet-600 dark:text-violet-400" />
-        </div>
-        <p className="font-display font-bold text-sm text-neutral-900 dark:text-neutral-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">Dashboard</p>
-        <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 leading-snug">Gerencie seus projetos e pedidos</p>
-      </Link>
-
-      {!isAuthenticated && (
-        <Link href="/auth/register" className="group bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:border-neutral-300 dark:hover:border-neutral-600 transition-all">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950 flex items-center justify-center mb-3">
-            <Users size={22} className="text-amber-600 dark:text-amber-400" />
+    <ol className="relative flex flex-col">
+      {/* Fio que liga os passos: um axônio com nós. */}
+      <span aria-hidden="true" className="absolute left-[7px] top-3 bottom-3 w-px bg-gradient-to-b from-signal/60 via-line-strong/50 to-transparent" />
+      {steps.map((s, i) => (
+        <Reveal as="li" key={s.n} delay={i * 90} className="relative pl-10 pb-12 last:pb-0 flex flex-col">
+          <span aria-hidden="true" className="absolute left-0 top-1.5 w-[15px] h-[15px] rounded-full border border-line-strong bg-paper grid place-items-center">
+            <span className={i === 0 ? "w-1.5 h-1.5 rounded-full bg-signal animate-pulse-dot" : "w-1.5 h-1.5 rounded-full bg-muted"} />
+          </span>
+          <div className="flex items-baseline gap-3 mb-3">
+            <span className="font-mono text-xs text-signal-text">{s.n}</span>
+            <span className="label-mono text-muted">{s.label}</span>
           </div>
-          <p className="font-display font-bold text-sm text-neutral-900 dark:text-neutral-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">Cadastre-se</p>
-          <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 leading-snug">Crie sua conta e comece agora</p>
-        </Link>
-      )}
-
-      {isAuthenticated && (
-        <Link href="/projetos" className="group bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-5 shadow-card hover:shadow-card-md hover:border-brand-200 dark:hover:border-brand-700 transition-all">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950 flex items-center justify-center mb-3">
-            <Bell size={22} className="text-teal-600 dark:text-teal-400" />
+          <h3 className="font-display font-semibold text-2xl md:text-[28px] tracking-[-0.03em] text-ink mb-3">{s.title}</h3>
+          <p className="text-muted leading-relaxed mb-5 max-w-xl">{s.desc}</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {s.links.map((l) => (
+              <Link
+                key={l.href + l.text}
+                href={l.href}
+                className="group inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-ink underline underline-offset-[6px] decoration-line-strong decoration-1 hover:decoration-signal transition-colors"
+              >
+                {l.text}
+                <ArrowRight size={14} aria-hidden="true" className="group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            ))}
           </div>
-          <p className="font-display font-bold text-sm text-neutral-900 dark:text-neutral-100 group-hover:text-brand-700 dark:group-hover:text-brand-400 transition-colors">Acompanhe os Projetos</p>
-          <p className="text-xs text-neutral-400 dark:text-neutral-500 mt-0.5 leading-snug">Inscreva-se em projetos para receber as atualizações e saber quando forem finalizados</p>
-        </Link>
-      )}
-    </div>
+        </Reveal>
+      ))}
+    </ol>
   );
 }

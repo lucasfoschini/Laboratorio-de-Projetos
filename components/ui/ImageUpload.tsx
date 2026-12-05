@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useId } from "react";
 import { getErrorMessage } from "@/lib/api/errors";
 import NextImage from "next/image";
 import { Upload, X, Loader2, ImageIcon } from "lucide-react";
@@ -12,6 +12,7 @@ interface ImageUploadProps {
   onChange:     (url: string) => void;
   label?:       string;
   hint?:        string;
+  /** Mantido por compatibilidade; o visual usa sempre cantos de 4px. */
   shape?:       "square" | "circle";
   previewSize?: number; // px
   accept?:      string;
@@ -23,13 +24,14 @@ export function ImageUpload({
   onChange,
   label,
   hint,
-  shape      = "square",
   previewSize = 80,
   accept      = "image/*",
   className,
 }: ImageUploadProps) {
   const inputRef            = useRef<HTMLInputElement>(null);
+  const urlId               = useId();
   const [uploading, setUploading] = useState(false);
+  const [dragging,  setDragging]  = useState(false);
   const [error,     setError]     = useState("");
 
   const handleFile = async (file: File) => {
@@ -55,6 +57,7 @@ export function ImageUpload({
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    setDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
   };
@@ -64,93 +67,95 @@ export function ImageUpload({
     if (file) handleFile(file);
   };
 
-  const isCircle = shape === "circle";
-
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+        <label htmlFor={urlId} className="text-sm font-medium text-ink">
           {label}
         </label>
       )}
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-start gap-4">
         {/* Preview */}
         <div
-          className={cn(
-            "flex-shrink-0 overflow-hidden bg-neutral-100 dark:bg-neutral-700 border-2 border-dashed border-neutral-300 dark:border-neutral-600 flex items-center justify-center",
-            isCircle ? "rounded-full" : "rounded-xl",
-          )}
+          className="flex-shrink-0 overflow-hidden rounded-lg bg-ink/[0.03] border border-dashed border-line-strong flex items-center justify-center"
           style={{ width: previewSize, height: previewSize }}
         >
           {value ? (
             <NextImage
               src={value}
-              alt="preview"
+              alt="Pré-visualização da imagem"
               width={previewSize}
               height={previewSize}
-              className={cn("object-cover w-full h-full", isCircle ? "rounded-full" : "rounded-xl")}
+              className="object-cover w-full h-full"
             />
           ) : (
-            <ImageIcon size={previewSize * 0.35} className="text-neutral-400" />
+            <ImageIcon size={previewSize * 0.35} className="text-muted" aria-hidden="true" />
           )}
         </div>
 
         {/* Upload area */}
-        <div className="flex-1">
-          <div
-            onDrop={handleDrop}
-            onDragOver={(e) => e.preventDefault()}
+        <div className="flex-1 min-w-0">
+          <button
+            type="button"
             onClick={() => inputRef.current?.click()}
+            onDrop={handleDrop}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            disabled={uploading}
             className={cn(
-              "cursor-pointer rounded-xl border-2 border-dashed px-4 py-3 text-center transition-all",
-              uploading
-                ? "border-brand-300 bg-brand-50 dark:bg-brand-950/30"
-                : "border-neutral-300 dark:border-neutral-600 hover:border-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/20",
+              "w-full min-h-11 rounded-lg border border-dashed px-4 py-2 text-center text-sm transition-colors",
+              dragging || uploading
+                ? "border-signal bg-signal-soft text-ink"
+                : "border-line-strong bg-ink/[0.03] text-muted hover:text-ink hover:bg-ink/[0.06]",
             )}
           >
             {uploading ? (
-              <div className="flex items-center justify-center gap-2 text-brand-600 text-sm">
+              <span className="flex items-center justify-center gap-2">
                 <Loader2 size={16} className="animate-spin" />
                 Enviando...
-              </div>
+              </span>
             ) : (
-              <div className="flex items-center justify-center gap-2 text-neutral-500 dark:text-neutral-400 text-sm">
+              <span className="flex items-center justify-center gap-2">
                 <Upload size={16} />
-                <span>Clique ou arraste uma imagem</span>
-              </div>
+                Clique ou arraste uma imagem
+              </span>
             )}
-          </div>
+          </button>
 
           {/* URL manual como fallback */}
           <input
+            id={urlId}
             type="url"
             value={value ?? ""}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Ou cole uma URL..."
-            className="mt-2 w-full h-9 rounded-xl border border-neutral-300 dark:border-neutral-600 px-3 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all bg-white dark:bg-neutral-800 dark:text-neutral-100 text-neutral-700"
+            aria-label={label ? undefined : "URL da imagem"}
+            className="mt-2 w-full h-11 sm:h-10 rounded border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-faint outline-none transition-all hover:border-ink/60 focus:border-signal focus:ring-2 focus:ring-signal/25"
           />
 
           {value && (
             <button
               type="button"
               onClick={() => onChange("")}
-              className="mt-1.5 flex items-center gap-1 text-xs text-danger-500 hover:text-danger-700 transition-colors"
+              className="mt-1 min-h-11 sm:min-h-8 inline-flex items-center gap-1 text-sm text-bad hover:underline"
             >
-              <X size={12} /> Remover imagem
+              <X size={14} /> Remover imagem
             </button>
           )}
         </div>
       </div>
 
-      {error && <p className="text-xs text-danger-500">{error}</p>}
-      {hint  && !error && <p className="text-xs text-neutral-400">{hint}</p>}
+      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
+      {hint  && !error && <p className="text-xs text-muted">{hint}</p>}
 
       <input
         ref={inputRef}
         type="file"
         accept={accept}
         className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
         onChange={handleChange}
       />
     </div>

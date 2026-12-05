@@ -1,62 +1,49 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BookOpen, FlaskConical, LayoutDashboard, Users } from "lucide-react";
+import { ArrowRight, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui";
 import { ProjectsPreview } from "@/components/sections/ProjectsPreview";
 import { HeroBanner } from "@/components/sections/HeroBanner";
 import { QuickAccess } from "@/components/sections/QuickAccess";
+import { Reveal } from "@/components/motion/Reveal";
 
 export const metadata: Metadata = { title: { absolute: "Lexa" } };
 
-const HOW = [
-  { step: "1", title: "Analise os Projetos", desc: "Qualquer usuário pode pesquisar e analisar os projetos publicados na plataforma. Diretamente na seção dos Projetos ou pelas publicações, que são oriundas dos Projetos." },
-  { step: "2", title: "Peça para entrar", desc: "Encontrou um projeto interessante? Envie uma solicitação ao grupo e aguarde a aprovação." },
-  { step: "3", title: "Acompanhe os Projetos", desc: "Encontrou um projeto interessante? Clique em 'Acompanhar o Projeto' para receber as atualizações e saber quando forem finalizados." },
-];
-
 export default function HomePage() {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <section className="mb-14"><HeroBanner /></section>
+    <>
+      <HeroBanner />
 
-      {/* ── Acesso Rápido (conteúdo condicional por auth) ── */}
-      <section className="mb-14">
-        <h2 className="font-display font-bold text-lg text-neutral-700 dark:text-neutral-300 mb-4">Acesso rápido</h2>
-        <QuickAccess />
-      </section>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Como funciona + acesso rápido (seção única) */}
+        <section aria-labelledby="como-funciona" className="py-20 md:py-28 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-10 lg:gap-16">
+          <Reveal as="header" className="lg:sticky lg:top-28 lg:self-start">
+            <p className="label-mono text-muted mb-4">Protocolo</p>
+            <h2 id="como-funciona" className="font-display font-semibold text-4xl md:text-5xl leading-[1.02] tracking-[-0.04em] text-sheen">
+              Como <span className="font-serif italic font-normal tracking-normal">funciona</span>
+            </h2>
+          </Reveal>
+          <QuickAccess />
+        </section>
 
-      {/* ── Como funciona ── */}
-      <section className="mb-14">
-        <h2 className="font-display font-bold text-xl text-neutral-800 dark:text-neutral-200 mb-6 text-center">Como funciona</h2>
-        <div className="grid md:grid-cols-3 gap-5">
-          {HOW.map(({ step, title, desc }) => (
-            <div key={step} className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-6 shadow-card">
-              <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-display font-extrabold text-sm mb-4 shadow-md shadow-brand/30">{step}</div>
-              <h3 className="font-display font-bold text-neutral-900 dark:text-neutral-100 mb-2">{title}</h3>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">{desc}</p>
+        <div className="pb-20 md:pb-28"><ProjectsPreview /></div>
+
+        <Reveal as="section" className="pb-20 md:pb-28">
+          <div className="spotlight relative overflow-hidden rounded-2xl border border-line bg-surface edge-light p-8 md:p-14 flex flex-col md:flex-row md:items-center justify-between gap-8">
+            <div aria-hidden="true" className="absolute -right-24 -top-24 w-[420px] aspect-square rounded-full bg-[radial-gradient(circle,rgb(var(--glow)/0.12),transparent_65%)]" />
+            <div className="relative">
+              <p className="label-mono text-muted mb-3">Novo experimento</p>
+              <p className="font-display font-semibold text-3xl md:text-4xl tracking-[-0.035em] text-sheen">
+                Tem um projeto <span className="font-serif italic font-normal tracking-normal">em mente?</span>
+              </p>
+              <p className="text-muted mt-3 max-w-xl">Publique seu projeto, forme um grupo e compartilhe o progresso com a comunidade.</p>
             </div>
-          ))}
-        </div>
-      </section>
-
-      <ProjectsPreview />
-
-      <section className="mt-14">
-        <div className="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-2xl p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-card">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-brand-50 dark:bg-brand-950 flex items-center justify-center">
-              <Users size={24} className="text-brand-600 dark:text-brand-400" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-neutral-900 dark:text-neutral-100">Tem um projeto em mente?</p>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Publique seu projeto, forme um grupo e compartilhe o progresso com a comunidade.</p>
-            </div>
+            <Link href="/projetos/novo" className="relative flex-shrink-0">
+              <Button size="lg" className="w-full md:w-auto group"><FlaskConical size={16} /> Criar projeto <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" /></Button>
+            </Link>
           </div>
-          <Link href="/projetos/novo" className="flex-shrink-0">
-            <Button size="lg"><FlaskConical size={16} /> Criar projeto <ArrowRight size={16} /></Button>
-          </Link>
-        </div>
-      </section>
-    </div>
+        </Reveal>
+      </div>
+    </>
   );
 }
