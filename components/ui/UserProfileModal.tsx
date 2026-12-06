@@ -2,7 +2,7 @@
 
 import { Mail, Building2, GraduationCap, Github, Linkedin, Phone } from "lucide-react";
 import { useUserProfile } from "@/lib/hooks/useQueries";
-import { Badge, DataList, Skeleton } from "@/components/ui";
+import { Badge, DataList, Skeleton, UserImg } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
 
 interface UserProfileModalProps {
@@ -44,12 +44,8 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-xl overflow-hidden bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
-              {profile?.avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
-              ) : (
-                <span aria-hidden="true" className="font-display font-bold text-xl text-ink">{initials}</span>
-              )}
+              <UserImg src={profile?.avatar} alt={profile?.name ?? ""} size={64} className="w-full h-full object-cover"
+                fallback={<span aria-hidden="true" className="font-display font-bold text-xl text-ink">{initials}</span>} />
             </div>
             <Badge variant={isProfessor ? "brand" : "neutral"}>{isProfessor ? "Professor" : "Aluno"}</Badge>
           </div>

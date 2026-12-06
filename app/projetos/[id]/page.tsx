@@ -20,14 +20,15 @@ import {
 } from "@/components/ui";
 import { VacancyBar } from "@/components/ui/VacancyBar";
 import { Modal } from "@/components/ui/Modal";
-import { cn, AREA_LABELS, STATUS_LABELS } from "@/lib/utils";
+import { cn, AREA_LABELS, STATUS_LABELS, fmtPureDate, isPureDateOverdue, todayLocalISO } from "@/lib/utils";
+import { RichContent } from "@/components/ui/RichContent";
 import { z } from "zod";
 import {
   useProject, useSubscriptionStatus, useSubscribe,
   useJoinRequest, useProjectPosts, useCreatePost, useUpdatePost, useDeletePost,
   useLeaveProject, useRemoveMember, useDeleteProject,
   useActivities, useCreateActivity, useToggleActivity, useDeleteActivity,
-  useUpdateProject,
+  useUpdateProject, useDashboardRequests, useCancelRequest,
 } from "@/lib/hooks/useQueries";
 import { memberRequestsApi } from "@/lib/api/axios";
 import { useAuth } from "@/contexts/auth";
@@ -116,6 +117,7 @@ export default function ProjectDetailPage() {
   const { data: subStatus }          = useSubscriptionStatus(id, isAuthenticated);
   const { data: postsData }          = useProjectPosts(id, postPage);
   const { data: activities = [] }    = useActivities(id);
+  const { data: myRequests = [] }    = useDashboardRequests();
 
   // ── Mutations ──
   const subscribeMut      = useSubscribe();
@@ -130,6 +132,7 @@ export default function ProjectDetailPage() {
   const createActivityMut = useCreateActivity();
   const toggleActivityMut = useToggleActivity();
   const deleteActivityMut = useDeleteActivity();
+  const cancelRequestMut  = useCancelRequest();
 
   const handleFinalize = useCallback(async () => {
     try {
@@ -181,11 +184,12 @@ export default function ProjectDetailPage() {
   const isInProgress      = project.status === "in_progress";
   const isFull            = (project.enrolled ?? 0) >= (project.vacancies ?? 0);
   const isDeadlinePassed  = project.applicationDeadline ? new Date() > new Date(project.applicationDeadline) : false;
-  const canJoin           = isAuthenticated && !isOwner && !isMember && !joinDone && (isOpen || isInProgress) && !isFull && !isDeadlinePassed;
+  const pendingRequest    = myRequests.find((r: any) => r.status === "pending" && (r.projectId === id || r.project?.id === id));
+  const canJoin           = isAuthenticated && !isOwner && !isMember && !joinDone && !pendingRequest && (isOpen || isInProgress) && !isFull && !isDeadlinePassed;
   const canPost      = isAuthenticated && isMember;
   const posts        = postsData?.posts ?? [];
   const areaKeys: string[] = (project.areas?.length ? project.areas.map((a: string) => a.toLowerCase()) : [project.area]);
-  const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR");
+  const fmtDate = (d: string) => fmtPureDate(d);
 
   const handleSubscribe = () => {
     if (!isAuthenticated) return;
@@ -465,7 +469,7 @@ export default function ProjectDetailPage() {
                         label="Data de término *"
                         type="date"
                         value={activityForm.dueDate}
-                        min={new Date().toISOString().split("T")[0]}
+                        min={todayLocalISO()}
                         onChange={e => setActivityForm({ ...activityForm, dueDate: e.target.value })}
                       />
                       <fieldset className="flex flex-col gap-1.5 md:col-span-2">
@@ -514,7 +518,7 @@ export default function ProjectDetailPage() {
                         onClick={async () => {
                           setActivityError("");
                           if (!activityForm.title || !activityForm.description || !activityForm.dueDate || activityForm.responsibleIds.length === 0) { setActivityError("Preencha todos os campos."); return; }
-                          if (new Date(activityForm.dueDate) < new Date(new Date().toDateString())) { setActivityError("A data de término não pode ser no passado."); return; }
+                          if (activityForm.dueDate < todayLocalISO()) { setActivityError("A data de término não pode ser no passado."); return; }
                           try {
                             await createActivityMut.mutateAsync({ projectId: id, data: activityForm });
                             setActivityForm({ title: "", description: "", dueDate: "", responsibleIds: [] });
@@ -539,7 +543,7 @@ export default function ProjectDetailPage() {
               ) : (
                 <ul className="flex flex-col gap-3">
                   {activities.map((act: any) => {
-                    const isOverdue      = !act.done && new Date(act.dueDate) < new Date();
+                    const isOverdue      = !act.done && isPureDateOverdue(act.dueDate);
                     const completedLate  = act.done && act.completedLate === true;
                     return (
                       <li
@@ -586,7 +590,7 @@ export default function ProjectDetailPage() {
                             </div>
                             <span className={cn("text-xs flex items-center gap-1", isOverdue ? "text-bad font-semibold" : "text-muted")}>
                               <Calendar size={12} />
-                              {new Date(act.dueDate).toLocaleDateString("pt-BR")}
+                              {fmtPureDate(act.dueDate)}
                             </span>
                             {isOverdue && <Badge variant="danger">Atrasada</Badge>}
                             {act.done && !completedLate && <Badge variant="success">Concluída</Badge>}
@@ -695,7 +699,7 @@ export default function ProjectDetailPage() {
                       ) : (
                         <>
                           <h3 className="font-display font-semibold text-lg text-ink mb-2">{post.title}</h3>
-                          <p className="text-sm text-ink leading-relaxed whitespace-pre-line break-words max-w-[72ch]">{post.content}</p>
+                          <RichContent text={post.content} className="text-sm text-ink leading-relaxed break-words max-w-[72ch]" />
                           {(post.media ?? []).length > 0 && (
                             <div className="mt-4 flex flex-col gap-2">
                               {post.media.map((m: any) => {
@@ -827,8 +831,22 @@ export default function ProjectDetailPage() {
               ) : (
                 <Link href="/auth/login"><Button className="w-full"><Bell size={15} /> Acompanhar projeto</Button></Link>
               )}
-              {joinDone ? (
-                <div role="status" className="flex items-center gap-2 p-3 rounded bg-ok-soft border border-ok/30 text-ok text-sm"><CheckCircle2 size={15} /> Solicitação enviada!</div>
+              {joinDone || pendingRequest ? (
+                <div role="status" className="flex items-center gap-2 p-3 rounded bg-ok-soft border border-ok/30 text-ok text-sm">
+                  <CheckCircle2 size={15} /> <span className="flex-1">Solicitação enviada!</span>
+                  {pendingRequest && (
+                    <button
+                      type="button"
+                      disabled={cancelRequestMut.isPending}
+                      onClick={() => toast.promise(cancelRequestMut.mutateAsync(pendingRequest.id).then(() => setJoinDone(false)), {
+                        loading: "Cancelando...", success: "Solicitação cancelada.", error: "Erro ao cancelar solicitação.",
+                      })}
+                      className="min-h-11 sm:min-h-8 px-2 underline underline-offset-4 font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                  )}
+                </div>
               ) : isDeadlinePassed && !isMember && !isOwner ? (
                 <div className="flex items-center gap-2 p-3 rounded bg-sunken border border-line text-muted text-sm">
                   <AlertCircle size={15} className="flex-shrink-0" /> Prazo de inscrições encerrado

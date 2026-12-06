@@ -19,7 +19,7 @@ export function getErrorMessage(err: unknown, fallback = "Não foi possível con
   }
   const { status } = err.response;
   const message = body(err)?.message;
-  if (status === 429) return typeof message === "string" ? message : "Muitas solicitações seguidas. Aguarde alguns instantes e tente novamente.";
+  if (status === 429) return typeof message === "string" && message.trim() ? message : "Muitas requisições. Aguarde alguns minutos e tente de novo.";
   if (status === 500) return "Ocorreu um erro inesperado no servidor. Tente novamente em instantes.";
   if (typeof message === "string" && message.trim()) return message;
   if (status === 401) return "Sua sessão expirou. Entre novamente.";

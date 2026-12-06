@@ -2,10 +2,9 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Cpu, Zap, Bot, Settings, Wrench, Cog, CircuitBoard, Factory, Monitor, FlaskConical } from "lucide-react";
-import { Badge, AreaTag, Tag } from "@/components/ui";
+import { Badge, AreaTag, Tag, UserImg } from "@/components/ui";
 import { VacancyBar } from "@/components/ui/VacancyBar";
 import { STATUS_LABELS } from "@/lib/utils";
 import { projectsApi } from "@/lib/api/axios";
@@ -89,7 +88,7 @@ export function ProjectCard({ project, variant = "default" }: ProjectCardProps) 
   }
 
   const tags = project.tags ?? [];
-  const creatorName = creator?.name?.replace(/Prof.?ª?s*(Dr|Dra)?.?s*/gi, "") ?? "";
+  const creatorName = creator?.name?.replace(/^(?:Prof(?:essora|essor|ª|a)?\.?\s+)?(?:Dr(?:a|ª)?\.?\s+)?/i, "") ?? ""; // tira só o título no início ("Prof. Dr. João" -> "João")
 
   return (
     <Link href={`/projetos/${project.id}`} className="group block h-full min-w-0 rounded-lg focus-visible:outline-offset-4">
@@ -125,13 +124,17 @@ export function ProjectCard({ project, variant = "default" }: ProjectCardProps) 
           <div className="flex items-center justify-between gap-3 pt-3 border-t border-line">
             {creator ? (
               <div className="flex items-center gap-2 min-w-0">
-                {creator.avatar ? (
-                  <Image src={creator.avatar} alt="" width={28} height={28} className="w-7 h-7 rounded object-cover ring-1 ring-line flex-shrink-0" />
-                ) : (
-                  <div aria-hidden="true" className="w-7 h-7 rounded bg-sunken ring-1 ring-line flex items-center justify-center flex-shrink-0 font-display text-[10px] font-semibold text-ink">
-                    {creator.name?.split(" ").slice(0, 2).map((n: string) => n[0]).join("").toUpperCase()}
-                  </div>
-                )}
+                <UserImg
+                  src={creator.avatar}
+                  alt=""
+                  size={28}
+                  className="w-7 h-7 rounded object-cover ring-1 ring-line flex-shrink-0"
+                  fallback={
+                    <div aria-hidden="true" className="w-7 h-7 rounded bg-sunken ring-1 ring-line flex items-center justify-center flex-shrink-0 font-display text-[10px] font-semibold text-ink">
+                      {creator.name?.split(" ").slice(0, 2).map((n: string) => n[0]).join("").toUpperCase()}
+                    </div>
+                  }
+                />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-ink truncate">{creatorName}</p>
                   {creator.department && <p className="label-mono text-muted truncate">{creator.department}</p>}

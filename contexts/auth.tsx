@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authApi } from "@/lib/api/axios";
@@ -13,7 +14,7 @@ const KEYS = { user: "@labativo:user" };
 
 interface UpdateProfileData {
   name?: string; department?: string; institution?: string;
-  avatar?: string; bio?: string; linkedin?: string; github?: string; phone?: string;
+  avatar?: string | null; bio?: string; linkedin?: string; github?: string; phone?: string;
 }
 
 // O backend seta accessToken e refreshToken como cookies HttpOnly no login/refresh
@@ -39,7 +40,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (d: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
-  updateProfile: (d: UpdateProfileData) => Promise<void>;
+  updateProfile: (d: UpdateProfileData, request?: (d: unknown) => Promise<{ data: any }>) => Promise<void>;
 }
 
 interface RegisterData { name: string; email: string; password: string; role: "ALUNO"|"PROFESSOR"; institution?: string; department?: string; }
@@ -74,10 +75,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(KEYS.user, JSON.stringify(adapted));
         setUser(adapted);
       })
-      .catch(() => {
-        // Token expirado ou inválido: limpa a sessão falsa
-        localStorage.removeItem(KEYS.user);
-        setUser(null);
+      .catch((err) => {
+        // Só 401 (após o refresh do interceptor falhar) prova sessão inválida.
+        // 429/5xx/rede: mantém o user salvo para não deslogar por falha transitória.
+        if (isAxiosError(err) && err.response?.status === 401) {
+          localStorage.removeItem(KEYS.user);
+          setUser(null);
+        } else {
+          try { setUser(JSON.parse(stored)); } catch { localStorage.removeItem(KEYS.user); }
+        }
       })
       .finally(() => {
         setIsLoading(false);
@@ -107,8 +113,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router, queryClient]);
 
-  const updateProfile = useCallback(async (d: UpdateProfileData) => {
-    const { data } = await authApi.updateMe(d);
+  // request: /perfil usa PATCH /users/me (aceita avatar null e outro schema); o padrão segue /auth/me
+  const updateProfile = useCallback(async (d: UpdateProfileData, request: (d: unknown) => Promise<{ data: any }> = authApi.updateMe) => {
+    const { data } = await request(d);
     const adapted = adaptUser(data);
     // Atualiza localStorage sem mexer nos tokens
     localStorage.setItem(KEYS.user, JSON.stringify(adapted));

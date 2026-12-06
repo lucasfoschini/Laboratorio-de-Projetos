@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import NextImage from "next/image";
+import { UserImg } from "@/components/ui";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import { Bell, BellDot, LayoutDashboard, LogIn, LogOut, Menu, MessageSquare, Moon, Settings, Sun, UserCircle, X } from "lucide-react";
@@ -199,9 +199,8 @@ function NotificationBell() {
                         expanded={expandedNotifId === `req:${req.id}`}
                         onToggle={() => setExpandedNotifId(expandedNotifId === `req:${req.id}` ? null : `req:${req.id}`)}
                         onDismiss={() => handleDismiss(req.id)}
-                        icon={req.user?.avatar
-                          ? <NextImage src={req.user.avatar} alt="" width={28} height={28} className="w-7 h-7 rounded object-cover" loading="lazy" />
-                          : <span className="font-display text-[11px] font-semibold">{req.user?.name?.[0]?.toUpperCase() ?? "?"}</span>}
+                        icon={<UserImg src={req.user?.avatar} alt="" size={28} className="w-7 h-7 rounded object-cover"
+                          fallback={<span className="font-display text-[11px] font-semibold">{req.user?.name?.[0]?.toUpperCase() ?? "?"}</span>} />}
                         title={`${req.user?.name ?? "Usuário"} quer entrar em`}
                         subtitle={req.project?.title ?? "seu projeto"}
                         action={<NotifLink href="/dashboard?tab=requests" onClick={() => { setOpen(false); handleDismiss(req.id); }}>Revisar solicitação</NotifLink>}
@@ -416,11 +415,8 @@ export function Navbar() {
                 </Link>
                 <span aria-hidden="true" className="hidden md:block w-px h-6 bg-line mx-2" />
                 <Link href="/dashboard" className="hidden md:flex items-center gap-2 h-10 pl-1 pr-3 rounded hover:bg-sunken transition-colors">
-                  {user?.avatar ? (
-                    <NextImage src={user.avatar} alt="" width={28} height={28} className="w-7 h-7 rounded object-cover ring-1 ring-line" loading="lazy" />
-                  ) : (
-                    <span aria-hidden="true" className="w-7 h-7 rounded bg-sunken ring-1 ring-line flex items-center justify-center font-display text-[11px] font-semibold text-ink">{initials}</span>
-                  )}
+                  <UserImg src={user?.avatar} alt="" size={28} className="w-7 h-7 rounded object-cover ring-1 ring-line"
+                    fallback={<span aria-hidden="true" className="w-7 h-7 rounded bg-sunken ring-1 ring-line flex items-center justify-center font-display text-[11px] font-semibold text-ink">{initials}</span>} />
                   <span className="text-sm font-medium text-ink">{firstName}</span>
                 </Link>
                 <button type="button" onClick={logout} aria-label="Sair" title="Sair" className={cn(iconBtn, "hidden md:inline-flex hover:text-bad")}>
@@ -479,11 +475,8 @@ export function Navbar() {
             {isAuthenticated ? (
               <>
                 <div className="flex items-center gap-3 px-3 py-2">
-                  {user?.avatar ? (
-                    <NextImage src={user.avatar} alt="" width={36} height={36} className="w-9 h-9 rounded object-cover ring-1 ring-line" loading="lazy" />
-                  ) : (
-                    <span aria-hidden="true" className="w-9 h-9 rounded bg-sunken ring-1 ring-line flex items-center justify-center font-display text-xs font-semibold text-ink">{initials}</span>
-                  )}
+                  <UserImg src={user?.avatar} alt="" size={36} className="w-9 h-9 rounded object-cover ring-1 ring-line"
+                    fallback={<span aria-hidden="true" className="w-9 h-9 rounded bg-sunken ring-1 ring-line flex items-center justify-center font-display text-xs font-semibold text-ink">{initials}</span>} />
                   <div>
                     <p className="text-sm font-semibold text-ink">{user?.name}</p>
                     <p className="label-mono text-muted">{user?.role === "professor" ? "Professor" : "Aluno"}</p>

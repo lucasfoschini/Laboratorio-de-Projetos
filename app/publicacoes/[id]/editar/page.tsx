@@ -352,7 +352,7 @@ export default function EditarPublicacaoPage() {
       toast.success(isRevisionRequested ? "Revisão enviada para aprovação" : "Alterações salvas", {
         description: isRevisionRequested ? "O professor responsável foi notificado." : undefined,
       });
-      router.push("/dashboard?tab=requests");
+      router.push(isRevisionRequested ? "/dashboard?tab=requests" : `/publicacoes/${id}`);
     } catch (err: any) {
       setFormError(getErrorMessage(err, "Erro ao atualizar publicação."));
     }

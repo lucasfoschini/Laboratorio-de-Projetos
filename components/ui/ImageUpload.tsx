@@ -2,7 +2,7 @@
 
 import { useRef, useState, useId } from "react";
 import { getErrorMessage } from "@/lib/api/errors";
-import NextImage from "next/image";
+import { UserImg, isHttpUrl } from "@/components/ui";
 import { Upload, X, Loader2, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { uploadImage } from "@/lib/api/axios";
@@ -33,6 +33,8 @@ export function ImageUpload({
   const [uploading, setUploading] = useState(false);
   const [dragging,  setDragging]  = useState(false);
   const [error,     setError]     = useState("");
+
+  const urlInvalid = !!value && !isHttpUrl(value);
 
   const handleFile = async (file: File) => {
     if (!file) return;
@@ -81,17 +83,13 @@ export function ImageUpload({
           className="flex-shrink-0 overflow-hidden rounded-lg bg-ink/[0.03] border border-dashed border-line-strong flex items-center justify-center"
           style={{ width: previewSize, height: previewSize }}
         >
-          {value ? (
-            <NextImage
-              src={value}
-              alt="Pré-visualização da imagem"
-              width={previewSize}
-              height={previewSize}
-              className="object-cover w-full h-full"
-            />
-          ) : (
-            <ImageIcon size={previewSize * 0.35} className="text-muted" aria-hidden="true" />
-          )}
+          <UserImg
+            src={value}
+            alt="Pré-visualização da imagem"
+            size={previewSize}
+            className="object-cover w-full h-full"
+            fallback={<ImageIcon size={previewSize * 0.35} className="text-muted" aria-hidden="true" />}
+          />
         </div>
 
         {/* Upload area */}
@@ -131,6 +129,7 @@ export function ImageUpload({
             onChange={(e) => onChange(e.target.value)}
             placeholder="Ou cole uma URL..."
             aria-label={label ? undefined : "URL da imagem"}
+            aria-invalid={urlInvalid || undefined}
             className="mt-2 w-full h-11 sm:h-10 rounded border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-faint outline-none transition-all hover:border-ink/60 focus:border-signal focus:ring-2 focus:ring-signal/25"
           />
 
@@ -146,8 +145,9 @@ export function ImageUpload({
         </div>
       </div>
 
+      {urlInvalid && <p role="alert" className="text-xs text-bad">Informe uma URL de imagem válida, começando com http:// ou https://.</p>}
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
-      {hint  && !error && <p className="text-xs text-muted">{hint}</p>}
+      {hint  && !error && !urlInvalid &&<p className="text-xs text-muted">{hint}</p>}
 
       <input
         ref={inputRef}

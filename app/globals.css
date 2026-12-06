@@ -7,7 +7,7 @@
  * Metáfora: a rede de ideias do laboratório. Neutros grafite levemente frios + um acento
  * "fósforo" (verde-limão elétrico) usado só em ação, foco e sinais vivos (≈5–10% da tela).
  * Papéis de cor como canais RGB, consumidos pelo Tailwind com <alpha-value>.
- * Contraste AA conferido: ink/muted/signal-text e status >= 4.5 sobre paper e surface; line-strong >= 3.
+ * Contraste AA conferido: ink/muted/faint/signal-text e status >= 4.5 sobre paper, surface e sunken; line-strong >= 3.
  */
 @layer base {
   :root {
@@ -16,9 +16,9 @@
     --sunken: 240 242 241;
     --ink: 10 12 13;
     --muted: 88 95 100;
-    --faint: 140 147 152;        /* decorativo, nunca texto essencial */
+    --faint: 104 111 116;        /* texto terciário; >= 4.5 sobre paper, surface e sunken */
     --line: 226 229 230;
-    --line-strong: 135 143 148;  /* borda de campos (>= 3:1) */
+    --line-strong: 128 136 141;  /* borda de campos (>= 3:1 também sobre sunken) */
     --grid: 10 12 13;
     --signal: 197 242 74;        /* fósforo: superfície de ação. Texto sobre ele: on-signal */
     --signal-text: 74 107 0;     /* fósforo legível como texto/foco no claro */
@@ -39,9 +39,9 @@
     --sunken: 13 15 16;
     --ink: 237 239 238;
     --muted: 152 159 164;
-    --faint: 98 105 110;
+    --faint: 121 128 133;
     --line: 33 37 40;
-    --line-strong: 96 104 110;
+    --line-strong: 99 107 113;
     --grid: 237 239 238;
     --signal: 197 242 74;
     --signal-text: 197 242 74;

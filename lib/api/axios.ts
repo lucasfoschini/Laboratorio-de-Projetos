@@ -30,16 +30,17 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const orig = error.config as InternalAxiosRequestConfig & { _retry?: boolean; _retryCount?: number };
 
-    // 429: espera e retenta (max 2x), respeitando o header Retry-After quando disponível
+    // 429: retry automático uma única vez, só se a espera for curta (<= 5 s).
+    // Esperas longas (Retry-After de minutos) rejeitam já; getErrorMessage mostra a mensagem.
     if (error.response?.status === 429) {
-      orig._retryCount = (orig._retryCount ?? 0) + 1;
-      if (orig._retryCount <= 2) {
-        const retryAfter = error.response?.headers["retry-after"];
-        const delay = retryAfter
-          ? parseInt(retryAfter, 10) * 1000
-          : orig._retryCount * 2000;
-        await sleep(delay);
-        return api(orig);
+      if (!orig._retryCount) {
+        orig._retryCount = 1;
+        const retryAfter = parseInt(String(error.response.headers["retry-after"] ?? ""), 10);
+        const waitSec = Number.isFinite(retryAfter) ? retryAfter : 2;
+        if (waitSec <= 5) {
+          await sleep(waitSec * 1000);
+          return api(orig);
+        }
       }
       return Promise.reject(error);
     }

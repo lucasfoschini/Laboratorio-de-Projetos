@@ -73,6 +73,7 @@ export default function NovoProjetoPage() {
 
   const { register, handleSubmit, watch, setValue, setError, trigger, setFocus, getFieldState, formState: { errors, isSubmitting } } = useForm<ProjectSchema>({
     resolver: zodResolver(projectCreateSchema),
+    reValidateMode: "onChange", // erros da etapa somem ao corrigir (só valida após a 1ª tentativa)
     defaultValues: { vacancies: 5, custo: 0 },
   });
 

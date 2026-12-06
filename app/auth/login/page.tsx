@@ -9,6 +9,7 @@ import { Input, Button } from "@/components/ui";
 import { AuthShell, PasswordField, rise } from "@/components/auth/AuthShell";
 import { loginSchema, type LoginSchema } from "@/lib/schemas";
 import { useAuth } from "@/contexts/auth";
+import { safeRedirect } from "@/lib/utils";
 
 export default function LoginPage() {
   const [apiError, setApiError] = useState("");
@@ -22,7 +23,7 @@ export default function LoginPage() {
     try {
       setApiError("");
       await login(data.email.trim().toLowerCase(), data.password);
-      window.location.href = "/dashboard";
+      window.location.href = safeRedirect(new URLSearchParams(window.location.search).get("redirect"));
     } catch (err: any) {
       const status = err?.response?.status;
       const body   = err?.response?.data;

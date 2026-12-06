@@ -1,6 +1,7 @@
+"use client";
 import Image from "next/image";
 import { cn, AREA_LABELS } from "@/lib/utils";
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes } from "react";
+import { forwardRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 // ─── Badge ────────────────────────────────────────────────────────────────────
 type BadgeVariant = "brand" | "success" | "warning" | "neutral" | "danger";
@@ -224,21 +225,35 @@ export function Skeleton({ className }: { className?: string }) {
 export function Avatar({ name, size = "md", src }: { name: string; size?: "sm" | "md" | "lg"; src?: string }) {
   const initials = name.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase();
   const sizes = { sm: "w-6 h-6 text-[10px]", md: "w-8 h-8 text-xs", lg: "w-10 h-10 text-sm" };
-  if (src) return (
-    <Image
+  const px = size === "sm" ? 24 : size === "lg" ? 40 : 32;
+  return (
+    <UserImg
       src={src}
       alt={name}
-      width={size === "sm" ? 24 : size === "lg" ? 40 : 32}
-      height={size === "sm" ? 24 : size === "lg" ? 40 : 32}
+      size={px}
       className={cn("rounded object-cover ring-1 ring-line", sizes[size])}
-      loading="lazy"
+      fallback={
+        <div className={cn("rounded bg-sunken text-ink ring-1 ring-line font-display font-semibold flex items-center justify-center flex-shrink-0", sizes[size])}>
+          {initials}
+        </div>
+      }
     />
   );
-  return (
-    <div className={cn("rounded bg-sunken text-ink ring-1 ring-line font-display font-semibold flex items-center justify-center flex-shrink-0", sizes[size])}>
-      {initials}
-    </div>
-  );
+}
+
+/** true só para URL http(s) bem formada. */
+export function isHttpUrl(v?: string | null): v is string {
+  if (!v) return false;
+  try { return /^https?:$/.test(new URL(v).protocol); } catch { return false; }
+}
+
+/** Imagem de usuário (host arbitrário): sem otimizador/allowlist; src inválido ou quebrado cai no `fallback`. */
+export function UserImg({ src, alt, size, className, fallback = null }: {
+  src?: string | null; alt: string; size: number; className?: string; fallback?: ReactNode;
+}) {
+  const [failed, setFailed] = useState<string>();
+  if (!isHttpUrl(src) || failed === src) return <>{fallback}</>;
+  return <Image src={src} alt={alt} width={size} height={size} className={className} loading="lazy" unoptimized onError={() => setFailed(src)} />;
 }
 
 // ─── Empty State ──────────────────────────────────────────────────────────────
@@ -321,7 +336,7 @@ export function PageHeader({ label, icon, title, description, actions, className
           </p>
         )}
         <h1 className="font-display font-semibold text-[30px] md:text-[44px] leading-[1.05] tracking-[-0.035em] text-sheen">{title}</h1>
-        {description && <p className="text-muted mt-2 max-w-2xl">{description}</p>}
+        {description && <div className="text-muted mt-2 max-w-2xl">{description}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>}
     </header>
@@ -334,7 +349,7 @@ export function DataList({ items, className, cols = 2 }: {
   className?: string;
   cols?: 2 | 3 | 4;
 }) {
-  const grid = { 2: "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4" }[cols];
+  const grid = { 2: "grid-cols-2 [&>*:last-child:nth-child(odd)]:col-span-2", 3: "grid-cols-2 sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1", 4: "grid-cols-2 sm:grid-cols-4 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1" }[cols];
   return (
     <dl className={cn("grid gap-px bg-line border border-line rounded overflow-hidden", grid, className)}>
       {items.map(({ label, value }) => (
