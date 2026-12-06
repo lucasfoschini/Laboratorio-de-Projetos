@@ -4,13 +4,14 @@ import Link from "next/link";
 import { UserImg } from "@/components/ui";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
-import { Bell, BellDot, LayoutDashboard, LogIn, LogOut, Menu, MessageSquare, Moon, Settings, Sun, UserCircle, X } from "lucide-react";
+import { Bell, BellDot, LayoutDashboard, LogIn, LogOut, Menu, Moon, Settings, Sun, UserCircle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth";
 import { useTheme } from "@/contexts/theme";
 import { useNotificationSummary, useMarkNotificationRead, useMarkAllNotificationsRead, useClearAllReadNotifications } from "@/lib/hooks/useQueries";
 import { Logo } from "@/components/layout/Logo";
+import { NotifIcon } from "@/components/ui/NotifIcon";
 
 const NAV = [
   { href: "/",            label: "Início"      },
@@ -192,15 +193,22 @@ function NotificationBell() {
               <>
                 {visiblePending.length > 0 && (
                   <>
-                    <NotifGroup>{visiblePending.length} solicitação{visiblePending.length !== 1 ? "ões" : ""} pendente{visiblePending.length !== 1 ? "s" : ""}</NotifGroup>
+                    <NotifGroup>{visiblePending.length} {visiblePending.length !== 1 ? "solicitações pendentes" : "solicitação pendente"}</NotifGroup>
                     {visiblePending.slice(0, 4).map((req: any) => (
                       <NotifRow
                         key={req.id}
                         expanded={expandedNotifId === `req:${req.id}`}
                         onToggle={() => setExpandedNotifId(expandedNotifId === `req:${req.id}` ? null : `req:${req.id}`)}
                         onDismiss={() => handleDismiss(req.id)}
-                        icon={<UserImg src={req.user?.avatar} alt="" size={28} className="w-7 h-7 rounded object-cover"
-                          fallback={<span className="font-display text-[11px] font-semibold">{req.user?.name?.[0]?.toUpperCase() ?? "?"}</span>} />}
+                        icon={
+                          <span className="relative block w-7 h-7">
+                            <span className="w-7 h-7 rounded bg-sunken text-ink flex items-center justify-center overflow-hidden">
+                              <UserImg src={req.user?.avatar} alt="" size={28} className="w-7 h-7 rounded object-cover"
+                                fallback={<span className="font-display text-[11px] font-semibold">{req.user?.name?.[0]?.toUpperCase() ?? "?"}</span>} />
+                            </span>
+                            <NotifIcon type="JOIN_REQUEST" size={18} className="absolute -bottom-1 -right-1 !rounded-full ring-2 ring-surface" />
+                          </span>
+                        }
                         title={`${req.user?.name ?? "Usuário"} quer entrar em`}
                         subtitle={req.project?.title ?? "seu projeto"}
                         action={<NotifLink href="/dashboard?tab=requests" onClick={() => { setOpen(false); handleDismiss(req.id); }}>Revisar solicitação</NotifLink>}
@@ -224,7 +232,7 @@ function NotificationBell() {
                         expanded={expandedNotifId === `post:${post.id}`}
                         onToggle={() => setExpandedNotifId(expandedNotifId === `post:${post.id}` ? null : `post:${post.id}`)}
                         onDismiss={() => handleDismiss(post.id)}
-                        icon={<MessageSquare size={13} />}
+                        icon={<NotifIcon type="NEW_POST" />}
                         title={post.title}
                         subtitle={`Atualização em ${post.project?.title ?? ""}`}
                         more={post.title?.length > 40}
@@ -237,7 +245,7 @@ function NotificationBell() {
                         expanded={expandedNotifId === `pub:${pub.id}`}
                         onToggle={() => setExpandedNotifId(expandedNotifId === `pub:${pub.id}` ? null : `pub:${pub.id}`)}
                         onDismiss={() => handleDismiss(pub.id)}
-                        icon={<span className="font-mono text-[9px] font-semibold">PUB</span>}
+                        icon={<NotifIcon type="NEW_PUBLICATION" />}
                         title={pub.title}
                         subtitle={`Nova publicação em ${pub.project?.title ?? ""}`}
                         more={pub.title?.length > 40}
@@ -256,10 +264,7 @@ function NotificationBell() {
                         expanded={expandedNotifId === notif.id}
                         onToggle={() => setExpandedNotifId(expandedNotifId === notif.id ? null : notif.id)}
                         onDismiss={() => { handleDismiss(notif.id); markReadMut.mutate(notif.id); }}
-                        tone={notif.type === "REQUEST_ACCEPTED" ? "ok" : notif.type === "MEMBER_REMOVED" ? "bad" : undefined}
-                        icon={<span className="text-[11px] font-bold">
-                          {notif.type === "REQUEST_ACCEPTED" ? "✓" : notif.type === "MEMBER_REMOVED" ? "✕" : notif.type === "JOIN_REQUEST" ? "★" : "!"}
-                        </span>}
+                        icon={<NotifIcon type={notif.type} />}
                         title={notif.message?.replace(/\s*\[pubId:[^\]]+\]/, "")}
                         clampTitle={2}
                         subtitle={notif.createdAt ? new Date(notif.createdAt).toLocaleDateString("pt-BR") : undefined}
@@ -311,7 +316,7 @@ function NotifLink({ href, onClick, children }: { href: Route; onClick: () => vo
   );
 }
 
-function NotifRow({ expanded, onToggle, onDismiss, icon, title, subtitle, action, more, clampTitle = 1, monoSubtitle, tone }: {
+function NotifRow({ expanded, onToggle, onDismiss, icon, title, subtitle, action, more, clampTitle = 1, monoSubtitle }: {
   expanded: boolean;
   onToggle: () => void;
   onDismiss: () => void;
@@ -322,18 +327,12 @@ function NotifRow({ expanded, onToggle, onDismiss, icon, title, subtitle, action
   more?: boolean;
   clampTitle?: 1 | 2;
   monoSubtitle?: boolean;
-  tone?: "ok" | "bad";
 }) {
   return (
     <div className="flex items-start gap-3 px-4 py-3 hover:bg-sunken/60 transition-colors border-b border-line last:border-0">
       <div className="flex-1 min-w-0">
         <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex items-start gap-3 w-full min-w-0 text-left">
-          <span className={cn(
-            "w-7 h-7 rounded flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden",
-            tone === "ok" ? "bg-ok-soft text-ok" : tone === "bad" ? "bg-bad-soft text-bad" : "bg-sunken text-ink",
-          )}>
-            {icon}
-          </span>
+          <span className="flex-shrink-0 mt-0.5">{icon}</span>
           <span className="min-w-0 flex-1">
             <span className={cn("block text-xs font-semibold text-ink", !expanded && (clampTitle === 2 ? "line-clamp-2" : "line-clamp-1"))}>{title}</span>
             {subtitle && <span className={cn("block text-muted truncate mt-0.5", monoSubtitle ? "label-mono" : "text-xs")}>{subtitle}</span>}

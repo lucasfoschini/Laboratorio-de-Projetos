@@ -7,10 +7,11 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   ArrowRight, Bell, BookmarkCheck, CheckCircle2, FlaskConical,
-  PlusCircle, Settings, Trash2, Users, XCircle, Pencil, X, Check, MessageSquare, Inbox,
+  PlusCircle, Settings, Trash2, Users, XCircle, Pencil, X, Check, Inbox,
 } from "lucide-react";
 import { Badge, Avatar, Button, Input, Textarea, Skeleton, PageHeader, EmptyState } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
+import { NotifIcon } from "@/components/ui/NotifIcon";
 import { Tabs } from "@/components/ui/Tabs";
 import { Reveal } from "@/components/motion/Reveal";
 import { ProjectCard } from "@/components/ui/ProjectCard";
@@ -613,7 +614,7 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
                       const { pubId, pubTitle } = parseSuggestion(notif);
                       return (
                         <Row key={notif.id}>
-                          <MessageSquare size={16} aria-hidden="true" className="text-muted shrink-0 hidden sm:block" />
+                          <NotifIcon type="PUBLICATION_SUGGESTION" className="hidden sm:flex" />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-ink truncate">{pubTitle}</p>
                             <p className="label-mono text-muted">Sugestão do professor</p>

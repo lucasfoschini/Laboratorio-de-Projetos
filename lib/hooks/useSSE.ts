@@ -44,8 +44,16 @@ export function useSSE(userId: string | undefined) {
     esRef.current = es;
 
     // ── Evento de confirmação de conexão ──────────────────────────────────────
+    // Na reconexão (queda de rede, Render reiniciou/acordou) eventos podem ter se perdido: ressincroniza.
+    let reconnecting = false;
     es.addEventListener("connected", () => {
-      console.log("[SSE] Conexão estabelecida para o usuário:", userId);
+      if (reconnecting) {
+        qc.invalidateQueries({ queryKey: ["notification-summary"] });
+        qc.invalidateQueries({ queryKey: ["notifications"] });
+        qc.invalidateQueries({ queryKey: ["dashboard"] });
+        qc.invalidateQueries({ queryKey: ["project"] });
+      }
+      reconnecting = false;
     });
 
     // ── Evento de nova notificação ────────────────────────────────────────────
@@ -95,24 +103,33 @@ export function useSSE(userId: string | undefined) {
           qc.invalidateQueries({ queryKey: ["posts", projectId] });
           qc.invalidateQueries({ queryKey: ["project", projectId] });
         }
+        qc.invalidateQueries({ queryKey: ["notification-summary"] }); // sino de quem acompanha lista posts
       } catch {}
     });
 
-    es.addEventListener("global_projects_updated", () => {
+    es.addEventListener("global_projects_updated", (e) => {
       qc.invalidateQueries({ queryKey: ["projects"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
+      try {
+        const { projectId } = JSON.parse(e.data);
+        if (projectId) qc.invalidateQueries({ queryKey: ["project", projectId] }); // vagas, acompanhantes, status
+      } catch {}
     });
 
     es.addEventListener("global_publications_updated", () => {
       qc.invalidateQueries({ queryKey: ["publications"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "publications"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      qc.invalidateQueries({ queryKey: ["publication"] });
+      qc.invalidateQueries({ queryKey: ["pending-publications"] });
+      qc.invalidateQueries({ queryKey: ["notification-summary"] });
     });
 
     // ── Erro / reconexão ──────────────────────────────────────────────────────
     // O EventSource reconecta automaticamente com back-off nativo.
     // Não fechamos aqui — deixamos o browser gerenciar a reconexão.
     es.onerror = (e) => {
+      reconnecting = true;
       console.warn("[SSE] Erro na conexão — reconectando automaticamente...", e);
     };
 
