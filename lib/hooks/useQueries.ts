@@ -19,7 +19,8 @@ const BASE_OPTS = {
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
   retry: (failureCount: number, error: any) => {
-    if (error?.response?.status === 429) return false;
+    const status = error?.response?.status;
+    if (status >= 400 && status < 500) return false; // 4xx não melhora ao repetir
     return failureCount < 2;
   },
 };
@@ -199,23 +200,24 @@ export function useSubscribe() {
     mutationFn: ({ id, subscribed }: { id: string; subscribed: boolean }) =>
       subscribed ? projectsApi.unsubscribe(id) : projectsApi.subscribe(id),
     onMutate: async ({ id, subscribed }) => {
-      await qc.cancelQueries({ queryKey: ["subscription", id] });
-      const previous = qc.getQueryData(["subscription", id]);
-      qc.setQueryData(["subscription", id], { subscribed: !subscribed });
+      await qc.cancelQueries({ queryKey: ["project", id] });
+      const previous = qc.getQueryData(["project", id]);
       qc.setQueryData(["project", id], (old: any) => {
         if (!old) return old;
         return {
           ...old,
+          subscribed: !subscribed,
           subscribersCount: (old.subscribersCount ?? 0) + (subscribed ? -1 : 1),
         };
       });
       return { previous };
     },
     onError: (_, { id }, ctx) => {
-      if (ctx?.previous) qc.setQueryData(["subscription", id], ctx.previous);
+      if (ctx?.previous) qc.setQueryData(["project", id], ctx.previous);
     },
     onSettled: (_, __, { id }) => {
-      qc.invalidateQueries({ queryKey: ["subscription", id] });
+      qc.invalidateQueries({ queryKey: ["project", id] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }
@@ -658,6 +660,7 @@ export function useNotificationSummary(enabled = true) {
     enabled: !!user?.id && enabled,
     staleTime: 1000 * 30,                  // 30 segundos
     refetchInterval: 1000 * 60 * 5,        // 5 min — fallback de segurança (SSE é o mecanismo principal)
+    refetchOnWindowFocus: true,            // cobre quedas do SSE (ex.: Render reiniciou com a aba em segundo plano)
   });
 }
 
@@ -774,8 +777,10 @@ export function useToggleActivity() {
     onError: (_, { projectId }, ctx) => {
       if (ctx?.previous) qc.setQueryData(["project", projectId], ctx.previous);
     },
-    onSettled: (_, __, { projectId }) => {
-      qc.invalidateQueries({ queryKey: ["project", projectId] }); // corrigido: era ["activities", projectId]
+    onSettled: (_, __, { projectId, activityId }) => {
+      qc.invalidateQueries({ queryKey: ["project", projectId] });
+      qc.invalidateQueries({ queryKey: ["activity", projectId, activityId] });
+      qc.invalidateQueries({ queryKey: ["activities", projectId] });
     },
   });
 }

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/lib/api/errors";
-import NextImage from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Save, User, Mail, Building2, GraduationCap } from "lucide-react";
 import Link from "next/link";
-import { Badge, Button, Card, DataList, Input, PageHeader, Skeleton, Textarea } from "@/components/ui";
+import { Badge, Button, Card, DataList, Input, PageHeader, Skeleton, Textarea, UserImg, isHttpUrl } from "@/components/ui";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { useAuth } from "@/contexts/auth";
 import { usersApi } from "@/lib/api/axios";
@@ -18,7 +17,7 @@ const roleLabelMap: Record<string, string> = {
 };
 
 export default function PerfilPage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, updateProfile } = useAuth();
   const router = useRouter();
 
   const [name, setName] = useState("");
@@ -41,6 +40,10 @@ export default function PerfilPage() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/auth/login");
+  }, [authLoading, user, router]);
+
   if (authLoading) {
     return (
       <main aria-busy="true" className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
@@ -52,10 +55,7 @@ export default function PerfilPage() {
     );
   }
 
-  if (!user) {
-    router.push("/auth/login");
-    return null;
-  }
+  if (!user) return null;
 
   const initials = user.name
     .split(" ")
@@ -73,17 +73,16 @@ export default function PerfilPage() {
       return;
     }
 
+    if (avatarUrl && !isHttpUrl(avatarUrl)) {
+      setMsg({ type: "error", text: "A foto de perfil precisa ser uma URL http:// ou https:// válida." });
+      return;
+    }
+
     setSaving(true);
     setMsg(null);
     try {
-      await usersApi.updateMe({ name, institution, department, bio, avatar: avatarUrl || null });
-      // Update local storage so Navbar reflects changes
-      const stored = localStorage.getItem("@labativo:user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const updated = { ...parsed, name, institution, department, bio, avatar: avatarUrl || null };
-        localStorage.setItem("@labativo:user", JSON.stringify(updated));
-      }
+      // updateProfile persiste, atualiza o contexto e o localStorage (navbar/cartão refletem)
+      await updateProfile({ name, institution, department, bio, avatar: avatarUrl || null }, usersApi.updateMe);
       setMsg({ type: "success", text: "Perfil atualizado com sucesso!" });
     } catch (err: any) {
       const fieldErrors = err?.response?.data?.errors?.fieldErrors;
@@ -121,13 +120,17 @@ export default function PerfilPage() {
 
       {/* Ficha: avatar + papel + dados */}
       <Card className="flex flex-col sm:flex-row gap-5 p-5 mb-8">
-        {avatarUrl ? (
-          <NextImage src={avatarUrl} alt={user.name} width={96} height={96} className="w-24 h-24 rounded-2xl object-cover ring-1 ring-line shrink-0" loading="lazy" />
-        ) : (
-          <div aria-hidden="true" className="w-24 h-24 rounded-2xl bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
-            <span className="font-display font-bold text-3xl text-ink">{initials}</span>
-          </div>
-        )}
+        <UserImg
+          src={avatarUrl}
+          alt={user.name}
+          size={96}
+          className="w-24 h-24 rounded-2xl object-cover ring-1 ring-line shrink-0"
+          fallback={
+            <div aria-hidden="true" className="w-24 h-24 rounded-2xl bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
+              <span className="font-display font-bold text-3xl text-ink">{initials}</span>
+            </div>
+          }
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap mb-3">
             <p className="font-display font-semibold text-2xl tracking-[-0.03em] text-ink break-words">{user.name}</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Search, SlidersHorizontal, FlaskConical, Loader2 } from "lucide-react";
 import { useDebounce } from "@/lib/hooks/useDebounce";
 import { Input, Button, EmptyState, Skeleton, Chip, PageHeader } from "@/components/ui";
@@ -53,6 +53,12 @@ export default function ProjetosPage() {
     isFetchingNextPage,
   } = useProjects(apiParams);
 
+  // A API não filtra por texto/área: com filtro ativo, carrega as páginas restantes sozinho (para quando hasNextPage acabar).
+  const clientFiltering = !!debouncedSearch.trim() || area !== "all";
+  useEffect(() => {
+    if (clientFiltering && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
+  }, [clientFiltering, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+
   // Achata todas as páginas carregadas
   const allProjects = useMemo(
     () => data?.pages.flatMap((p) => p.data) ?? [],
@@ -72,7 +78,7 @@ export default function ProjetosPage() {
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
-          p.tags?.some((t: string) => t.includes(q)),
+          p.tags?.some((t: string) => t.toLowerCase().includes(q)),
       );
     }
 
@@ -198,7 +204,7 @@ export default function ProjetosPage() {
         {debouncedSearch || status !== "all" || area !== "all" ? (
           <>
             <span className="text-ink font-semibold">{filtered.length}</span>
-            {" "}de {allProjects.length} carregados
+            {" "}de {allProjects.length} carregados{hasNextPage && clientFiltering ? <> &middot; <Loader2 size={12} className="inline animate-spin" aria-hidden="true" /> buscando mais…</> : null}
           </>
         ) : (
           <>

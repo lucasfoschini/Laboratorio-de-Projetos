@@ -6,7 +6,8 @@ import Link from "next/link";
 import { ArrowLeft, CheckSquare, Square, Trash2 } from "lucide-react";
 import { Button, Avatar, Skeleton, Badge, EmptyState, DataList } from "@/components/ui";
 import { Modal } from "@/components/ui/Modal";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { cn, fmtPureDate, isPureDateOverdue } from "@/lib/utils";
 import { useActivity, useToggleActivity, useDeleteActivity } from "@/lib/hooks/useQueries";
 import { useAuth } from "@/contexts/auth";
 
@@ -42,7 +43,7 @@ export default function AtividadeDetalhePage() {
 
   const isOwner       = user?.id === activity.project?.ownerId;
   const isResponsible  = (activity.responsibles ?? []).some((r: any) => r.id === user?.id);
-  const isOverdue      = !activity.done && new Date(activity.dueDate) < new Date();
+  const isOverdue      = !activity.done && isPureDateOverdue(activity.dueDate);
   const completedLate  = activity.done && (activity as any).completedLate === true;
   const canToggle      = isOwner || isResponsible;
 
@@ -87,7 +88,7 @@ export default function AtividadeDetalhePage() {
         items={[
           {
             label: "Prazo",
-            value: <span className={cn(isOverdue && "text-bad font-semibold")}>{new Date(activity.dueDate).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</span>,
+            value: <span className={cn(isOverdue && "text-bad font-semibold")}>{fmtPureDate(activity.dueDate, { day: "2-digit", month: "long", year: "numeric" })}</span>,
           },
           { label: "Criada em", value: new Date((activity as any).createdAt).toLocaleDateString("pt-BR") },
           { label: "Responsáveis", value: (activity.responsibles ?? []).length },
@@ -116,7 +117,11 @@ export default function AtividadeDetalhePage() {
           <Button
             variant={activity.done ? "secondary" : "primary"}
             loading={toggleMut.isPending}
-            onClick={() => toggleMut.mutate({ projectId, activityId })}
+            onClick={() => toast.promise(toggleMut.mutateAsync({ projectId, activityId }), {
+              loading: activity.done ? "Reabrindo atividade..." : "Concluindo atividade...",
+              success: activity.done ? "Atividade reaberta!" : "Atividade finalizada!",
+              error: "Erro ao atualizar status.",
+            })}
           >
             {activity.done
               ? <><Square size={16} /> Reabrir atividade</>

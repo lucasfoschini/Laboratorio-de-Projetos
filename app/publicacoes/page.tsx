@@ -376,12 +376,14 @@ export default function PublicacoesPage() {
   const filtered = useMemo(() => {
     let result = [...publications];
     if (debouncedSearch.trim()) {
-      const q = debouncedSearch.toLowerCase();
+      const norm = (s?: string) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const q = norm(debouncedSearch.trim());
       result = result.filter(p =>
-        p.title.toLowerCase().includes(q) ||
-        p.abstract.toLowerCase().includes(q) ||
-        p.authors?.some((a: any) => a.name.toLowerCase().includes(q)) ||
-        p.tags?.some((t: string) => t.includes(q)),
+        norm(p.title).includes(q) ||
+        norm(p.abstract).includes(q) ||
+        norm(p.user?.name).includes(q) ||
+        p.authors?.some((a: any) => norm(a.name).includes(q)) ||
+        p.tags?.some((t: string) => norm(t).includes(q)),
       );
     }
     if (type !== "all") result = result.filter(p => p.type === type);

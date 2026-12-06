@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Github, Linkedin, Globe, Mail, FileText, FlaskConical, UserX } from "lucide-react";
-import { AreaTag, Badge, EmptyState, Skeleton } from "@/components/ui";
+import { AreaTag, Badge, EmptyState, Skeleton, UserImg } from "@/components/ui";
 import { useUserProfile } from "@/lib/hooks/useQueries";
 import { cn } from "@/lib/utils";
 import { Reveal } from "@/components/motion/Reveal";
@@ -72,11 +72,9 @@ export default function UserProfilePage() {
       {/* Cabeçalho do perfil */}
       <header className="flex flex-col sm:flex-row gap-6 pb-8 mb-8 border-b border-line">
         <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-sunken ring-1 ring-line flex items-center justify-center shrink-0">
-          {isLoading ? <Skeleton className="w-full h-full" /> : profile?.avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={profile.avatar} alt={profile.name} className="w-full h-full object-cover" />
-          ) : (
-            <span aria-hidden="true" className="font-display font-bold text-3xl text-ink">{initials}</span>
+          {isLoading ? <Skeleton className="w-full h-full" /> : (
+            <UserImg src={profile?.avatar} alt={profile?.name ?? ""} size={112} className="w-full h-full object-cover"
+              fallback={<span aria-hidden="true" className="font-display font-bold text-3xl text-ink">{initials}</span>} />
           )}
         </div>
 
@@ -128,12 +126,12 @@ export default function UserProfilePage() {
       {/* Métricas */}
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border-y border-line mb-10">
         {stats.map(({ label, value }, i) => (
-          <div key={label} className="bg-paper py-5 px-4 first:pl-0 min-w-0">
+          <div key={label} className="bg-paper py-5 px-4 odd:pl-0 sm:[&:nth-child(3)]:pl-4 min-w-0">
             <dt className="label-mono text-muted">{label}</dt>
             <dd className="mt-2">
               {isLoading ? <Skeleton className="h-10 w-14" /> : (
                 <Reveal delay={i * 70}>
-                  <span className="font-display font-semibold text-4xl sm:text-5xl tracking-[-0.04em] leading-none text-ink tabular-nums">{value}</span>
+                  <span className={`font-display font-semibold tracking-[-0.04em] leading-none text-ink tabular-nums ${typeof value === "number" ? "text-4xl sm:text-5xl" : "text-2xl sm:text-3xl"}`}>{value}</span>
                 </Reveal>
               )}
             </dd>

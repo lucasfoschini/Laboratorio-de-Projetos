@@ -409,7 +409,8 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
     (n: any) => n.type === "PUBLICATION_SUGGESTION" && !n.read
   );
   const memberProjects = myProjects.filter((p: any) => !p.isOwner);
-  const pendingCount   = pendingReqs.length;
+  const mySentPending  = isProfessor ? [] : myRequests.filter((r: any) => r.status === "pending");
+  const pendingCount   = pendingReqs.length + mySentPending.length;
   const anyReqProcessing = processingReqId !== null;
   const firstName = user.name.split(" ")[0];
 
@@ -424,7 +425,7 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
     ...(isProfessor ? [{ label: "Projetos criados", value: stats?.ownedCount ?? 0 }] : []),
     { label: "Sou membro",   value: stats?.memberCount     ?? 0 },
     { label: "Acompanhando", value: stats?.subsCount       ?? 0 },
-    { label: "Solicitações", value: stats?.pendingRequests ?? 0 },
+    { label: "Solicitações", value: isProfessor ? (stats?.pendingRequests ?? 0) : mySentPending.length },
   ];
 
   const renderPendingRow = (req: any, withMessage?: boolean) => (
@@ -551,7 +552,7 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
       {/* ── Métricas ── */}
       <dl className={`grid gap-px bg-line border-y border-line mb-10 ${isProfessor ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
         {statCells.map(({ label, value }, i) => (
-          <div key={label} className="bg-paper py-5 px-4 first:pl-0 min-w-0">
+          <div key={label} className={`bg-paper py-5 px-4 min-w-0 ${isProfessor ? "odd:pl-0 sm:[&:nth-child(3)]:pl-4" : "first:pl-0"}`}>
             <dt className="label-mono text-muted">{label}</dt>
             <dd className="mt-2">
               {overviewLoading ? (
@@ -651,6 +652,20 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
                 </div>
               )}
 
+              {/* Pedidos enviados pelo aluno aguardando resposta */}
+              {mySentPending.length > 0 && (
+                <div className="mb-4">
+                  <RowList>
+                    {mySentPending.slice(0, 3).map((req: any) => (
+                      <Row key={req.id}>
+                        <p className="flex-1 min-w-0 text-sm font-semibold text-ink truncate">{req.project?.title ?? "Projeto"}</p>
+                        <Badge variant="warning">Aguardando</Badge>
+                      </Row>
+                    ))}
+                  </RowList>
+                </div>
+              )}
+
               {/* Publicações pendentes de aprovação (professor) */}
               {isProfessor && ownedProjects.slice(0, 2).map((proj: any) => (
                 <PendingPublicationsSection
@@ -664,7 +679,7 @@ function DashboardContent({ initialTab }: { initialTab: string }) {
                 />
               ))}
 
-              {pendingReqs.length === 0 && suggestionNotifs.length === 0 && !(isProfessor && ownedProjects.length > 0) && (
+              {pendingReqs.length === 0 && mySentPending.length === 0 && suggestionNotifs.length === 0 && !(isProfessor && ownedProjects.length > 0) && (
                 <EmptyState icon={<Inbox size={20} />} title="Nenhuma solicitação pendente." />
               )}
             </section>

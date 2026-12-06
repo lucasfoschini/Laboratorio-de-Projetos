@@ -61,14 +61,18 @@ export function useSSE(userId: string | undefined) {
     es.addEventListener("activities_updated", (e) => {
       try {
         const { projectId } = JSON.parse(e.data);
-        if (projectId) qc.invalidateQueries({ queryKey: ["project", projectId, "activities"] });
+        if (projectId) {
+          qc.invalidateQueries({ queryKey: ["project", projectId] }); // useActivities lê do cache do projeto
+          qc.invalidateQueries({ queryKey: ["activity", projectId] });
+        }
       } catch {}
     });
 
     es.addEventListener("member_requests_updated", () => {
-      // Invalida a lista do solicitante e as pendências gerais do Dashboard do líder
-      qc.invalidateQueries({ queryKey: ["member-requests"] });
-      qc.invalidateQueries({ queryKey: ["dashboard", "requests", "pending"] });
+      // Pedidos aparecem na página do projeto, no dashboard e no sino (pendingRequests)
+      qc.invalidateQueries({ queryKey: ["join-requests"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["notification-summary"] });
     });
 
     es.addEventListener("project_updated", (e) => {
@@ -87,7 +91,10 @@ export function useSSE(userId: string | undefined) {
     es.addEventListener("posts_updated", (e) => {
       try {
         const { projectId } = JSON.parse(e.data);
-        if (projectId) qc.invalidateQueries({ queryKey: ["project", projectId, "posts"] });
+        if (projectId) {
+          qc.invalidateQueries({ queryKey: ["posts", projectId] });
+          qc.invalidateQueries({ queryKey: ["project", projectId] });
+        }
       } catch {}
     });
 
